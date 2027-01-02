@@ -19,8 +19,11 @@ import io.github.ythibos.edi.domain.decision.AnswerChannel;
 import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.event.Actor;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerAskedToTrust;
 import io.github.ythibos.edi.domain.status.StatusState;
+import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
+import io.github.ythibos.edi.domain.worker.WorkerId;
 import io.github.ythibos.edi.testing.Cards;
 import io.github.ythibos.edi.testing.TestHome;
 import io.github.ythibos.edi.testing.WorkEvents;
@@ -78,6 +81,19 @@ class CaptainsDeltaQueryTest {
                         tuple(Kind.BLOCKED, "The forge login expired."),
                         tuple(Kind.CHANGING, "a steer was sent"),
                         tuple(Kind.DECISION_ANSWERED_ELSEWHERE, "A"));
+    }
+
+    @Test
+    void saysWhichDirectoryALaunchWaitsToBeTrustedIn() {
+        at("18:15");
+        home.recordTheCaptainsLook().ofTheConsolePageInView();
+        at("18:20");
+        TaskId lamp = new TaskId("fit-lamp");
+        home.transaction().executeWithoutResult(_ -> home.events().record(
+                new WorkerAskedToTrust(lamp, WorkerId.first(lamp), "/srv/edi-work/tasks/fit-lamp"), Actor.CORE, instant("18:20")));
+
+        assertThat(home.captainsDelta().sinceTheLastLook()).extracting(CaptainVisibleChange::kind, CaptainVisibleChange::reason)
+                .containsExactly(tuple(Kind.FAILED, "Claude Code asks whether to trust /srv/edi-work/tasks/fit-lamp"));
     }
 
     @Test
