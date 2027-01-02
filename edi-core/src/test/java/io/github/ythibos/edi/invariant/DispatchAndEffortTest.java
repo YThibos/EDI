@@ -165,7 +165,7 @@ class DispatchAndEffortTest {
             home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), WorkerFixtures.queuedShip("fit-horn", "harness", "HRN-4")));
             CallingSession session = primarySession(home);
             captainSaysForEffortAboveHigh(home, session, "fit-horn", "The horn runs at xhigh.");
-            home.primaryHooks().promptSubmitted(session.id(), PromptId.UNNAMED, "Everything at xhigh today.", null);
+            home.primaryHooks().promptSubmitted(session.id(), null, PromptId.UNNAMED, "Everything at xhigh today.", null);
             home.captainsWord().record(session, new Citation.Verbatim("Everything at xhigh today."), null, null, null, Actor.PRIMARY);
 
             assertThatThrownBy(() -> dispatchAboveHigh(home, "fit-lamp", EffortLevel.XHIGH, session))
@@ -212,7 +212,7 @@ class DispatchAndEffortTest {
                 }
                 assertThat(rules.routeFor(List.of(new ProjectName("harness")), category.id(), TaskSize.S, null).route()).isEqualTo(category.route());
             }
-            home.storing(List.of(WorkerFixtures.queuedShip("fit-horn", "EDI", "EDI-9"), WorkerFixtures.queuedShip("fit-bell", "EDI", "EDI-10")));
+            home.storingWithTheirItemsRead(List.of(WorkerFixtures.queuedShip("fit-horn", "EDI", "EDI-9"), WorkerFixtures.queuedShip("fit-bell", "EDI", "EDI-10")));
             dispatch(home, "fit-horn", "implementation");
             assertThat(home.runtime().lastLaunch().route()).isEqualTo(OPUS_HIGH);
             dispatch(home, "fit-bell", "documentation");
@@ -299,7 +299,7 @@ class DispatchAndEffortTest {
     }
 
     private static void recordTheCaptainsWord(TestHome home, CallingSession session, String task, String words, CaptainWordAct act) {
-        home.primaryHooks().promptSubmitted(session.id(), PromptId.UNNAMED, words, null);
+        home.primaryHooks().promptSubmitted(session.id(), null, PromptId.UNNAMED, words, null);
         int typed = home.captainMessages().sentIn(session.id()).messages().getLast().number();
         home.captainsWord().record(session, new Citation.WholeMessage(typed), TaskReference.parse(task), null, act, Actor.PRIMARY);
     }

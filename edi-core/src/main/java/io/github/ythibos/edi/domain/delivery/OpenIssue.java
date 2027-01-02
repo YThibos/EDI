@@ -13,6 +13,6 @@ public record OpenIssue(String title, List<String> labels) {
     }
 
     public boolean isKeyed(WorkKey key) {
-        return WorkKey.opening(title).filter(key::equals).isPresent();
+        return key.opens(title);
     }
 }

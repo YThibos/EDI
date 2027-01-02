@@ -56,10 +56,10 @@ class CaptainsMessagesTest {
         UUID session = started();
         UUID other = started();
 
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "Drop the lamp.\n  And its copy.  ", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "Drop the lamp.\n  And its copy.  ", null);
         home.clock().advance(Duration.ofMinutes(2));
-        home.primaryHooks().promptSubmitted(other, PromptId.UNNAMED, "Fit the door.", null);
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "Keep the horn.", null);
+        home.primaryHooks().promptSubmitted(other, null, PromptId.UNNAMED, "Fit the door.", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "Keep the horn.", null);
 
         assertThat(messagesOf(session)).containsExactly(
                 new TypedMessage(session, 1, "Drop the lamp.\n  And its copy.  ", TestHome.START),
@@ -71,10 +71,10 @@ class CaptainsMessagesTest {
     void neverStoresANotificationOrEdisOwnOperationalTextAsTheCaptainsWords() {
         UUID session = started();
 
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "<task-notification>Drop the lamp.</task-notification>", null);
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, OperationalText.marked("brief waiting"), null);
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, OperationalText.typed("Drop the lamp."), null);
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "   ", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "<task-notification>Drop the lamp.</task-notification>", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, OperationalText.marked("brief waiting"), null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, OperationalText.typed("Drop the lamp."), null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "   ", null);
 
         assertThat(messagesOf(session)).isEmpty();
     }
@@ -82,7 +82,7 @@ class CaptainsMessagesTest {
     @Test
     void storesEachAnswerToADialogAsADialogAnswer() {
         UUID session = started();
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "What now?", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "What now?", null);
 
         home.primaryHooks().dialogAnswered(session, List.of(new AnsweredQuestion("Which lamp?", "The brass one", "Polish it."),
                 new AnsweredQuestion("When?", "Today", "")));
@@ -177,7 +177,7 @@ class CaptainsMessagesTest {
                 .isInstanceOf(Refusal.class)
                 .hasMessage("The captain did not type \"" + mandate + "\" in this session; give the words the captain typed after /afk, exactly.");
 
-        home.primaryHooks().promptSubmitted(session.id(), PromptId.UNNAMED, "/afk " + mandate, null);
+        home.primaryHooks().promptSubmitted(session.id(), null, PromptId.UNNAMED, "/afk " + mandate, null);
         home.captainsWord().requireTypedWithItsCommand(session, "/afk", mandate);
     }
 
@@ -225,7 +225,7 @@ class CaptainsMessagesTest {
 
     private CallingSession typedIn(String... prompts) {
         UUID session = started();
-        List.of(prompts).forEach(prompt -> home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, prompt, null));
+        List.of(prompts).forEach(prompt -> home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, prompt, null));
         return new CallingSession(session);
     }
 

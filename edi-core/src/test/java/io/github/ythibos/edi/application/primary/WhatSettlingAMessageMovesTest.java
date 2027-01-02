@@ -113,7 +113,7 @@ class WhatSettlingAMessageMovesTest {
     @Test
     void takesTheRoleFromASessionThatOnlyStartedAfterTheMessage() {
         home.primaryHooks().sessionStarted(SECOND, null, SessionSource.LAUNCH);
-        home.primaryHooks().sessionEnded(FIRST);
+        home.primaryHooks().sessionEnded(FIRST, null);
         typedBeforeItsEntryIsWritten(SECOND, TURN);
         home.clock().advance(Duration.ofSeconds(5));
         home.primaryHooks().sessionStarted(THIRD, null, SessionSource.LAUNCH);
@@ -131,12 +131,12 @@ class WhatSettlingAMessageMovesTest {
         home.clock().advance(Duration.ofSeconds(5));
         typedBeforeItsEntryIsWritten(SECOND, TURN);
         home.clock().advance(Duration.ofSeconds(5));
-        home.primaryHooks().promptSubmitted(THIRD, PromptId.UNNAMED, "Paint the wall.", TRANSCRIPT);
+        home.primaryHooks().promptSubmitted(THIRD, null, PromptId.UNNAMED, "Paint the wall.", TRANSCRIPT);
 
         settled(SECOND);
 
         assertThat(holder()).isEqualTo(THIRD);
-        home.primaryHooks().sessionEnded(THIRD);
+        home.primaryHooks().sessionEnded(THIRD, null);
         assertThat(holder()).isEqualTo(SECOND);
     }
 
@@ -144,7 +144,7 @@ class WhatSettlingAMessageMovesTest {
     void keepsTheClaimOfTheHolderTypedInAgainAfterTheMessage() {
         typedBeforeItsEntryIsWritten(FIRST, TURN);
         home.clock().advance(Duration.ofSeconds(5));
-        home.primaryHooks().promptSubmitted(FIRST, PromptId.UNNAMED, "Paint the wall.", TRANSCRIPT);
+        home.primaryHooks().promptSubmitted(FIRST, null, PromptId.UNNAMED, "Paint the wall.", TRANSCRIPT);
         Instant claimed = session(FIRST).claimedAt();
 
         settled(FIRST);
@@ -167,7 +167,7 @@ class WhatSettlingAMessageMovesTest {
 
     private void typedBeforeItsEntryIsWritten(UUID session, PromptId turn) {
         home.runtime().transcriptRecordsTheNextPromptAs(RecordedSource.NOT_YET_WRITTEN);
-        home.primaryHooks().promptSubmitted(session, turn, WORDS, TRANSCRIPT);
+        home.primaryHooks().promptSubmitted(session, null, turn, WORDS, TRANSCRIPT);
     }
 
     private void settled(UUID session) {

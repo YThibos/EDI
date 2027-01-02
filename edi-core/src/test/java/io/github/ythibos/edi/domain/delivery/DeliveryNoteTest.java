@@ -261,7 +261,7 @@ class DeliveryNoteTest {
         DeliveryNote note = DeliveryNotes.read("# Delivery note\n\n## What changed\n\n- The lamp is fitted.\n\nworked: 2026-11-18T11:00 -> 2026-11-18T11:11 = 0h11m\n");
 
         assertThat(note).isEqualTo(new DeliveryNote(List.of(), List.of(), List.of(), null, false, List.of(), List.of("delivery-note", "what-changed"), null,
-                AdditionsStatement.UNWRITTEN, StopsLeftOut.NONE));
+                AdditionsStatement.UNWRITTEN, StopsLeftOut.NONE, CriteriaAccount.UNWRITTEN));
     }
 
     @Test

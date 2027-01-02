@@ -18,6 +18,7 @@ import io.github.ythibos.edi.application.primary.TakeTaskItself;
 import io.github.ythibos.edi.application.task.AddTask;
 import io.github.ythibos.edi.application.task.NoteTask;
 import io.github.ythibos.edi.application.task.PromoteScout;
+import io.github.ythibos.edi.application.task.RecordItemReading;
 import io.github.ythibos.edi.application.task.RetitleTask;
 import io.github.ythibos.edi.application.task.TaskDetail;
 import io.github.ythibos.edi.application.task.TaskDetailQuery;
@@ -25,6 +26,7 @@ import io.github.ythibos.edi.application.task.TaskList;
 import io.github.ythibos.edi.application.task.TaskListQuery;
 import io.github.ythibos.edi.application.tracker.KeyTask;
 import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.dispatch.ItemReading;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskState;
 import io.github.ythibos.edi.web.Confirmation;
@@ -39,6 +41,7 @@ class TaskController {
     private final AddTask addTask;
     private final NoteTask noteTask;
     private final RetitleTask retitleTask;
+    private final RecordItemReading recordItemReading;
     private final PromoteScout promoteScout;
     private final DropTask dropTask;
     private final KeyTask keyTask;
@@ -47,13 +50,15 @@ class TaskController {
     private final TakeTaskItself takeTaskItself;
     private final FinishTaskItself finishTaskItself;
 
-    TaskController(TaskListQuery list, TaskDetailQuery detail, AddTask addTask, NoteTask noteTask, RetitleTask retitleTask, PromoteScout promoteScout, DropTask dropTask,
-            KeyTask keyTask, AdoptForkTask adoptForkTask, RecountTaskCosts recountTaskCosts, TakeTaskItself takeTaskItself, FinishTaskItself finishTaskItself) {
+    TaskController(TaskListQuery list, TaskDetailQuery detail, AddTask addTask, NoteTask noteTask, RetitleTask retitleTask,
+            RecordItemReading recordItemReading, PromoteScout promoteScout, DropTask dropTask, KeyTask keyTask, AdoptForkTask adoptForkTask,
+            RecountTaskCosts recountTaskCosts, TakeTaskItself takeTaskItself, FinishTaskItself finishTaskItself) {
         this.list = list;
         this.detail = detail;
         this.addTask = addTask;
         this.noteTask = noteTask;
         this.retitleTask = retitleTask;
+        this.recordItemReading = recordItemReading;
         this.promoteScout = promoteScout;
         this.dropTask = dropTask;
         this.keyTask = keyTask;
@@ -91,6 +96,13 @@ class TaskController {
     Confirmation retitle(@PathVariable String reference, @RequestBody TitleRequest request, Caller caller) {
         caller.requirePrimary("edi task title");
         return new Confirmation.Retitled(retitleTask.retitle(TaskReference.parse(reference), request.text(), caller.actor()));
+    }
+
+    @PostMapping("/{reference}/item-reading")
+    Confirmation recordItemReading(@PathVariable String reference, @RequestBody ItemReadingRequest request, Caller caller) {
+        caller.requirePrimary("edi task questions");
+        ItemReading reading = request.reading();
+        return new Confirmation.ItemRead(recordItemReading.record(TaskReference.parse(reference), reading, caller.actor()), reading);
     }
 
     @PostMapping("/{reference}/promote")

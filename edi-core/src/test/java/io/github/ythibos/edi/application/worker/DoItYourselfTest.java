@@ -21,6 +21,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.store.WakeStore.QueuedWake;
+import io.github.ythibos.edi.application.decision.GivenAnswer;
 import io.github.ythibos.edi.application.dispatch.DispatchOutcome;
 import io.github.ythibos.edi.application.dispatch.DispatchRequest;
 import io.github.ythibos.edi.application.primary.TakeTaskItself.TakenTask;
@@ -30,6 +31,8 @@ import io.github.ythibos.edi.domain.authority.AnsweredQuestion;
 import io.github.ythibos.edi.domain.authority.CallingSession;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
 import io.github.ythibos.edi.domain.authority.Citation;
+import io.github.ythibos.edi.domain.decision.AnswerChannel;
+import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.HeadChecks;
 import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
@@ -42,6 +45,7 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.ChangeCause;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -331,6 +335,28 @@ class DoItYourselfTest {
     }
 
     @Test
+    void holdsATaskThePrimaryFinishesAgainstTheCriteriaOfItsItemToo() throws IOException {
+        home.forge().holdsTheIssueKeyed(WorkKey.parse("HRN-3"), "## Acceptance criteria\n\n1. The lamp lights.\n");
+        CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
+        saidToDoItself(session, LAMP, 1);
+        TakenTask taken = taken(session, LAMP);
+
+        assertThatThrownBy(() -> finished(taken)).isInstanceOf(Refusal.class).hasMessageContaining("has no line for criterion 1 of the item");
+
+        Files.writeString(taken.taskDirectory().resolve("report.md"), "## Acceptance criteria\n\n1. Not met: the bulb is broken\n");
+        home.finishTaskItself().finish(TaskReference.parse(LAMP.value()), Actor.PRIMARY);
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.DELIVERED);
+        assertThat(home.decisions().everyOneOfTask(LAMP)).singleElement()
+                .satisfies(decision -> assertThat(decision.card().context()).contains("the bulb is broken"));
+
+        home.answerDecision().answer(new TaskReference.ById(LAMP), new GivenAnswer("A", new OptionKey('A'), "", AnswerChannel.CHAT), Actor.PRIMARY);
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.CHANGING);
+        assertThat(primaryTaskChangingWakes()).extracting(Wake::detail).containsExactly("the captain did not accept it with acceptance criteria not met");
+    }
+
+    @Test
     void finishesOnlyATaskThePrimaryTook() {
         assertThatThrownBy(() -> home.finishTaskItself().finish(TaskReference.parse(DOOR.value()), Actor.PRIMARY))
                 .isInstanceOf(Refusal.class).hasMessageContaining("fit-door is not the primary's own");
@@ -455,7 +481,7 @@ class DoItYourselfTest {
     private CallingSession primarySessionIn(String... typed) {
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        List.of(typed).forEach(prompt -> home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, prompt, null));
+        List.of(typed).forEach(prompt -> home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, prompt, null));
         return new CallingSession(session);
     }
 

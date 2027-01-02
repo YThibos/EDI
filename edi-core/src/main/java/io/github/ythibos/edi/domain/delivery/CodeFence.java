@@ -1,5 +1,6 @@
 package io.github.ythibos.edi.domain.delivery;
 
+import java.util.List;
 import java.util.regex.Pattern;
 
 final class CodeFence {
@@ -15,6 +16,11 @@ final class CodeFence {
 
     static int indentationOf(String line) {
         return line.length() - line.stripLeading().length();
+    }
+
+    static List<String> outsideFences(List<String> lines) {
+        CodeFence fence = new CodeFence();
+        return lines.stream().filter(line -> fence.read(line) == Line.TEXT).toList();
     }
 
     Line read(String line) {
