@@ -113,7 +113,7 @@ A sentence in memory did not keep the captain out of a project's story files, si
 - Bad: a story file is known from its content, so each outgoing commit's Markdown files are read once at that commit, and a story file without a `key:` line is not checked.
 - Bad: a description that names the core's loopback address and port, or any host with a port, is refused and must say it in words or with a documentation address.
 - Good: a description an agent rewrites after the done, with an attribution line or internal text, no longer passes for ready for review, and the worker learns where the line is.
-- Bad: the pipeline posts its description before EDI sees it, so a refused text stays on the forge until the worker rewrites it; EDI only keeps the request from counting as ready, and a rewrite nothing else announces is seen at the next view, up to ten minutes later.
+- Bad: the pipeline posts its description before EDI sees it, so a refused text stays on the forge until the worker's next validation publishes another; EDI only keeps the request from counting as ready, and a rewrite nothing else announces is seen at the next view, up to ten minutes later.
 - Bad: each view of an open request costs a second forge call for its text, and gitleaks runs again whenever the head or the text changes.
 - Bad: a commit message, story file, decision record, tracker text or request text of a project other than EDI cannot say "brief", even as an adjective, and says "short" or "summary" instead.
 - Bad: a sign-off naming a person whose name is one of the listed words, such as "Devin", is refused and must be written without the trailer.
