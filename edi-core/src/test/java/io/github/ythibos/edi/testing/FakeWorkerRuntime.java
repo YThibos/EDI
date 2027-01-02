@@ -46,6 +46,7 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
     private LoginMismatch loginMismatch;
     private Path claudeCodesOwnDirectory = Path.of("/nonexistent/claude-home/.claude");
     private PaneState pane = PaneState.IDLE_PROMPT;
+    private String directoryToTrust;
     private List<String> mirrored = List.of("\u001b[1m❯\u001b[0m");
     private int mirrors;
     private WorkerWindow closingDuringItsCapture;
@@ -122,7 +123,7 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
 
     @Override
     public synchronized PaneReading peek(WorkerWindow window) {
-        return new PaneReading(pane, List.of("❯"));
+        return new PaneReading(pane, List.of("❯"), Optional.ofNullable(directoryToTrust));
     }
 
     @Override
@@ -276,6 +277,12 @@ public final class FakeWorkerRuntime implements WorkerRuntime {
 
     public synchronized void showing(PaneState state) {
         pane = state;
+        directoryToTrust = null;
+    }
+
+    public synchronized void askingToTrust(String directory) {
+        pane = PaneState.DIALOG_TRUST;
+        directoryToTrust = directory;
     }
 
     public synchronized void failingEveryKeystroke() {

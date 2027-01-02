@@ -135,6 +135,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.TicketUpdateRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.ToolCallRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.UsageLimitReached;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkDiscarded;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerAskedToTrust;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerBusyTooLong;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerDied;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerLaunchFailed;
@@ -451,6 +452,7 @@ public class EventLog {
                     .put("because", dispatched.because());
             case WorkerStarted started -> payload.put("worker", started.worker().toString());
             case WorkerLaunchFailed failed -> payload.put("worker", failed.worker().toString()).put("pane", failed.pane().word());
+            case WorkerAskedToTrust asked -> payload.put("worker", asked.worker().toString()).put("directory", asked.directory());
             case WorkerRetired retired -> payload.put("worker", retired.worker().toString()).put("because", retired.because());
             case StatusReported reported -> withStatus(payload.put("worker", Columns.textOf(reported.worker())), reported.report());
             case SteerSent sent -> payload.put("number", sent.number()).put("resolves", Columns.textOf(sent.resolves()));
