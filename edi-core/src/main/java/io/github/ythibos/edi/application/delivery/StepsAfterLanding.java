@@ -65,7 +65,7 @@ public class StepsAfterLanding {
     }
 
     public List<StepsOfALanding> landings() {
-        List<StepsOfALanding> landings = transaction.execute(_ -> StepsOfALanding.amongEvents(events.stepEventsAfterMerges()));
+        List<StepsOfALanding> landings = transaction.execute(_ -> StepsOfALanding.amongRecorded(events.recordedStepEventsAfterMerges()));
         UpdateWorth notInstalled = awaitingTheInstall(landings.stream().filter(StepsOfALanding::hasAnOpenLook).map(StepsOfALanding::task).toList());
         return landings.stream().map(landing -> notInstalled.lacks(landing.task()) ? landing.withLooksHeldBack() : landing).toList();
     }

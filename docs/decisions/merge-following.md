@@ -44,6 +44,20 @@ The same recording lists the steps of the task's delivery note after the merge (
 Each step is listed with its kind, `Look`, `Word` or `Check` as the step opens, or unmarked when it opens with none (`StepKind`), the reason of a `Look` or a `Word`, its text without that opening, and its checklist (`WrittenStep`), and the listing carries the bullets of the note's `Good to know after the merge` section, which are notes, never steps, never counted and never ticked.
 A listing written before kinds holds its steps as plain texts, and reads as unmarked steps without a checklist, and one written before a step said whom it needs holds the kinds `Test:` and `Do:` without a reason, so its open steps and their numbers stay as they were and tick as they did.
 A `Check` is the primary's and never on the captain's list, in no box and in no count (`StepsOfALanding.openForThePrimary`): its listing wakes the primary with each check's call and text (`WakeKind.CHECKS_TO_RUN`), `edi merged` names them apart from the captain's steps, the session-start digest lists every one that is open or failed until it is ticked ([primary-startup-context](primary-startup-context.md)), `edi step checked` ticks one with its evidence, one that failed stays the primary's, who files the bug and tells the captain, no tick of the captain's list closes one, and one the primary could not check, or whose check the captain put back, is the captain's from then on.
+A step may end, before its checklist, with `` Met once: `<fact>`. ``, the one fact that shows it done, from a closed list the core reads itself (`StepFact`, `StepFactReader`):
+
+| Fact | Holds once | Cannot be read when |
+|---|---|---|
+| `installed <task>` | the installed build holds the commit the task's change of EDI landed as | the task is unknown or changes another project, no build is recorded, or the checkout of EDI cannot say what the build holds |
+| `story <task>` | EDI pushed that task's story to the tracker | the task is unknown |
+| `merged <the request's full URL>` | the request is merged into its base, as EDI recorded it or as the forge shows it | no registered project holds the request, or the forge does not answer |
+| `setting <file> <key> = <value>` | `machine.yaml`, `projects.yaml` or `personal.yaml` in the `config` directory holds that one value under that key, an entry of a list found by its `name` | the file is no readable YAML, or the key holds more than one value |
+
+The listing keeps the fact beside the step's text, and nothing a worker wrote is ever run: a fact is matched against the list, and only a task id, a request's address parsed for its registered repository, or a file of the list with a key in it is looked up.
+The core reads the facts just before it records a merge and ticks each step that is met in the same transaction as its listing, so it never shows, and it reads the facts of every open step again in each delivery round, after the merges and the clone refreshes (`JudgeStepsByTheirFacts`).
+A step whose fact holds is ticked with `StepAfterLandingMet`, which carries the fact, what shows it and the time, whatever its kind and whatever a check of the primary's found.
+A fact that cannot be read ticks nothing and never holds up a merge or a done: `StepFactUnreadable` records why, once per reason, `StepFactReadable` that it can be read again, and the page says it beside the step, or the session-start digest for a `Check`.
+A step the captain put back is his alone, so its fact is not read again.
 The section is all numbered items, an indented list item under a step, bulleted or numbered, which is that step's checklist, an indented line continuing the step or its last checklist item, a fenced block indented under a step, which is code of that step and joins it as a code span (`StepsSection`), or exactly `Nothing.`; any other line, a lead-in, a bullet, `None.` or `Nothing.` beside a step, refuses the done and names that line, because reading a lead-in as a step would be a silent failure (`DeliveryNote.linesOutsideTheStepsFormat`).
 A fenced block ends at its closing fence, whatever that fence's indentation, or, when its opening fence is indented, at the first line less indented than that fence, as a forge ends it with the list item, and the note's sections, its headings and its steps all read a fence by that one rule (`CodeFence`), so a fence left open under a step neither drops a later step nor hides a later heading.
 The words of each step are checked at the done as well, and a step equal to an open step of another ship of its ticket, whichever round that ship belongs to, or on an evergreen key another task on that key (`StepsAfterLanding.openBesideTheWalkThroughOf`, `Tickets.gather`, [captains-list](captains-list.md)) is refused there, so an act is asked once ([delivery](delivery.md)); an open stop of another slice of the running round is the exception, since repeating it is how the note keeps it in the ticket's walk-through.
@@ -70,6 +84,8 @@ No brief is written on a base that lacks the work just merged, however the merge
 - Asking the forge about every task in each round - one call per task every ten minutes, when a run change or a status already says when to look.
 - Taking any merged request as the landing and leaving the target to the clone refresh - the task would be marked merged, and the sitrep would call a request landed on a slice branch, as happened on 6 November 2026.
 - Fetching on every dispatch and trusting it - a fetch can succeed while the merge has not reached the base.
+- A command per step that the core runs to see whether it is met - a worker's text would run on the captain's machine unread.
+- A story named by its key - an earlier slice's push of the same story would show a later slice's step as met.
 
 ## Consequences
 
@@ -112,3 +128,4 @@ When the forges offer a cheap local notification of a new or merged request.
 - 30/12/2026: a step the captain put back in a ticket round that had ended was open on his list but unseen by the ships of the running round, which could list it again, so a step is checked against the open steps of every round of its ticket ([captains-list](captains-list.md), EDI-458).
 - 30/12/2026: what a command answers waited on the captain's list until the primary took it off, so a `Check` goes to the primary with a wake at the merge and reaches the captain only when the primary could not check it (EDI-458).
 - 01/01/2027: a later slice's listing takes over the open stops of its ticket's walk-through at the merge, so an act is still asked once although a note repeats the stops it keeps ([captains-list](captains-list.md), EDI-458).
+- 02/01/2027: nothing checked a step against the world after it was written, so a step may name one fact of a closed list, which the core reads at the done, at the merge and in every delivery round ([captains-list](captains-list.md), EDI-458).

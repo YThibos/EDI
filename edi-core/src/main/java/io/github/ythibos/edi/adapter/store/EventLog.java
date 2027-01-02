@@ -15,30 +15,17 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.domain.decision.CaptainAnswer;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
-import io.github.ythibos.edi.domain.event.DomainEvent.FindingsAnswered;
-import io.github.ythibos.edi.domain.event.DomainEvent.FindingsRaised;
-import io.github.ythibos.edi.domain.event.DomainEvent.ReviewCutOff;
-import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
-import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerParked;
-import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerResumed;
-import io.github.ythibos.edi.domain.event.DomainEvent.StageFinished;
-import io.github.ythibos.edi.domain.event.DomainEvent.StoryNotPushed;
-import io.github.ythibos.edi.domain.event.DomainEvent.StoryPushed;
-import io.github.ythibos.edi.domain.event.DomainEvent.ValidationFailed;
-import io.github.ythibos.edi.domain.event.DomainEvent.ValidationPassed;
-import io.github.ythibos.edi.domain.event.DomainEvent.ValidationStarted;
-import io.github.ythibos.edi.domain.event.DomainEvent.WorkBooked;
-import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.delivery.CheckVerdict;
+import io.github.ythibos.edi.domain.delivery.MetFact;
 import io.github.ythibos.edi.domain.delivery.RecordedStepEvent;
 import io.github.ythibos.edi.domain.delivery.StepCheck;
+import io.github.ythibos.edi.domain.delivery.StepEvidence;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.TaskCost;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent;
-import io.github.ythibos.edi.domain.exchange.ExchangeMessage;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswerRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardAnswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.BoardArmed;
@@ -52,7 +39,6 @@ import io.github.ythibos.edi.domain.event.DomainEvent.CaptainSaid;
 import io.github.ythibos.edi.domain.event.DomainEvent.ChangeAppliedToCaptain;
 import io.github.ythibos.edi.domain.event.DomainEvent.ChangeNotApplied;
 import io.github.ythibos.edi.domain.event.DomainEvent.CleanupRefused;
-import io.github.ythibos.edi.domain.event.DomainEvent.FollowUpHeldBack;
 import io.github.ythibos.edi.domain.event.DomainEvent.CloneRefreshed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ContextLimitReached;
 import io.github.ythibos.edi.domain.event.DomainEvent.DecisionAnswered;
@@ -65,12 +51,15 @@ import io.github.ythibos.edi.domain.event.DomainEvent.DeferredLaunchFailed;
 import io.github.ythibos.edi.domain.event.DomainEvent.DeliveryRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.DispatchDeferred;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftClosed;
-import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeMessageArrived;
-import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeMessageConfirmed;
-import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeOutageBegan;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftMerged;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftOpened;
 import io.github.ythibos.edi.domain.event.DomainEvent.DraftRecorded;
+import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeMessageArrived;
+import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeMessageConfirmed;
+import io.github.ythibos.edi.domain.event.DomainEvent.ExchangeOutageBegan;
+import io.github.ythibos.edi.domain.event.DomainEvent.FindingsAnswered;
+import io.github.ythibos.edi.domain.event.DomainEvent.FindingsRaised;
+import io.github.ythibos.edi.domain.event.DomainEvent.FollowUpHeldBack;
 import io.github.ythibos.edi.domain.event.DomainEvent.HeavyRunsAtOnce;
 import io.github.ythibos.edi.domain.event.DomainEvent.HoldDateArrived;
 import io.github.ythibos.edi.domain.event.DomainEvent.LimitResumeHeldBack;
@@ -86,27 +75,36 @@ import io.github.ythibos.edi.domain.event.DomainEvent.RecoveryFailed;
 import io.github.ythibos.edi.domain.event.DomainEvent.RequestTextRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.ResearchQueuedFirst;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewCounted;
+import io.github.ythibos.edi.domain.event.DomainEvent.ReviewCutOff;
+import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
+import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerParked;
+import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerResumed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ScoutPromoted;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.SliceNotDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.SlicePlanned;
 import io.github.ythibos.edi.domain.event.DomainEvent.StageChanged;
+import io.github.ythibos.edi.domain.event.DomainEvent.StageFinished;
 import io.github.ythibos.edi.domain.event.DomainEvent.StatusReported;
-import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingChecked;
-import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
-import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
-import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingPutBack;
-import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
-import io.github.ythibos.edi.domain.event.DomainEvent.StopReplaced;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerAcknowledged;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerNotReceived;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerReceived;
 import io.github.ythibos.edi.domain.event.DomainEvent.SteerSent;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingChecked;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingMet;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingPutBack;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepFactReadable;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepFactUnreadable;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StopReplaced;
+import io.github.ythibos.edi.domain.event.DomainEvent.StoryNotPushed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StoryPushed;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskAdded;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskAdopted;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCleanedUp;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCostRecorded;
-import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetiredOnItsOwn;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskCostRecounted;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskDispatched;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskDone;
@@ -116,6 +114,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.TaskImported;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskKeyed;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskNoted;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskReleased;
+import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetiredOnItsOwn;
 import io.github.ythibos.edi.domain.event.DomainEvent.TaskRetitled;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketAddedToSprint;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketChoiceRefused;
@@ -125,25 +124,31 @@ import io.github.ythibos.edi.domain.event.DomainEvent.TicketTransitioned;
 import io.github.ythibos.edi.domain.event.DomainEvent.TicketUpdateRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.ToolCallRefused;
 import io.github.ythibos.edi.domain.event.DomainEvent.UsageLimitReached;
+import io.github.ythibos.edi.domain.event.DomainEvent.ValidationFailed;
+import io.github.ythibos.edi.domain.event.DomainEvent.ValidationPassed;
+import io.github.ythibos.edi.domain.event.DomainEvent.ValidationStarted;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkBooked;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkDiscarded;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerBusyTooLong;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerDied;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerLaunchFailed;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerNotified;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerQuestionUnanswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerRanOnAnotherLogin;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerRelaunched;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerRetired;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerSessionEnded;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerSilentSinceLaunch;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStale;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStarted;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStillStoppedOnAnError;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStopMissed;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStopRequested;
-import io.github.ythibos.edi.domain.event.DomainEvent.WorkerSilentSinceLaunch;
-import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStillStoppedOnAnError;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerStoppedOnAnError;
-import io.github.ythibos.edi.domain.event.DomainEvent.WorkerQuestionUnanswered;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerTurnEnded;
 import io.github.ythibos.edi.domain.event.RecordedEvent;
+import io.github.ythibos.edi.domain.exchange.ExchangeMessage;
+import io.github.ythibos.edi.domain.landing.BranchCommit;
 import io.github.ythibos.edi.domain.status.StatusReport;
 import io.github.ythibos.edi.domain.task.Hold;
 import io.github.ythibos.edi.domain.task.Intake;
@@ -171,6 +176,7 @@ public class EventLog {
     private static final String STAGE_DERIVED = "StageDerived";
     private static final List<String> STEP_EVENTS_AFTER_MERGES = List.of(StepsAfterLandingListed.class.getSimpleName(), StepAfterLandingClosed.class.getSimpleName(),
             StepAfterLandingChecked.class.getSimpleName(), StepAfterLandingNotChecked.class.getSimpleName(), StepAfterLandingPutBack.class.getSimpleName(),
+            StepAfterLandingMet.class.getSimpleName(), StepFactUnreadable.class.getSimpleName(), StepFactReadable.class.getSimpleName(),
             StopReplaced.class.getSimpleName());
 
     private final JdbcClient store;
@@ -343,10 +349,26 @@ public class EventLog {
         if (type.equals(StopReplaced.class.getSimpleName())) {
             return new StopReplaced(task, step, new TaskId(payload.path("by").asString()), payload.path("because").asString(null));
         }
-        StepCheck check = stepCheckOf(payload);
+        if (type.equals(StepAfterLandingMet.class.getSimpleName())) {
+            return new StepAfterLandingMet(task, step, metFactOf(payload));
+        }
+        if (type.equals(StepFactUnreadable.class.getSimpleName())) {
+            return new StepFactUnreadable(task, step, payload.path("because").asString());
+        }
+        if (type.equals(StepFactReadable.class.getSimpleName())) {
+            return new StepFactReadable(task, step);
+        }
         return type.equals(StepAfterLandingPutBack.class.getSimpleName())
-                ? new StepAfterLandingPutBack(task, step, check)
-                : new StepAfterLandingChecked(task, step, check);
+                ? new StepAfterLandingPutBack(task, step, stepEvidenceOf(payload))
+                : new StepAfterLandingChecked(task, step, stepCheckOf(payload));
+    }
+
+    private static MetFact metFactOf(JsonNode payload) {
+        return new MetFact(payload.path("fact").asString(), payload.path("shownBy").asString(), Columns.instant(payload.path("at").asString()));
+    }
+
+    private static StepEvidence stepEvidenceOf(JsonNode payload) {
+        return payload.has("fact") ? metFactOf(payload) : stepCheckOf(payload);
     }
 
     private static StepCheck stepCheckOf(JsonNode payload) {
@@ -362,7 +384,7 @@ public class EventLog {
         return step.isString()
                 ? WrittenStep.unmarked(step.asString())
                 : new WrittenStep(StepKind.named(step.path("kind").asString()), step.path("reason").asString(null), step.path("text").asString(),
-                        textsOf(step.path("checklist")));
+                        step.path("fact").asString(null), textsOf(step.path("checklist")));
     }
 
     private static List<String> textsOf(JsonNode array) {
@@ -471,7 +493,10 @@ public class EventLog {
             case StepAfterLandingChecked checked -> withStepCheck(payload.put("step", checked.step()), checked.check());
             case StepAfterLandingNotChecked notChecked -> payload.put("step", notChecked.step()).put("because", notChecked.because())
                     .put("at", Columns.text(notChecked.at()));
-            case StepAfterLandingPutBack putBack -> withStepCheck(payload.put("step", putBack.step()), putBack.check());
+            case StepAfterLandingPutBack putBack -> withStepEvidence(payload.put("step", putBack.step()), putBack.evidence());
+            case StepAfterLandingMet met -> withMetFact(payload.put("step", met.step()), met.met());
+            case StepFactUnreadable unreadable -> payload.put("step", unreadable.step()).put("because", unreadable.because());
+            case StepFactReadable readable -> payload.put("step", readable.step());
             case StopReplaced replaced -> payload.put("step", replaced.step()).put("by", replaced.by().value()).put("because", replaced.because());
             case RequestTextRefused refused -> withEach(payload.put("url", refused.address().url()), "findings", refused.findings());
             case CloneRefreshed refreshed -> payload.put("project", refreshed.project().value()).put("commit", refreshed.commit());
@@ -620,13 +645,28 @@ public class EventLog {
 
     private static ObjectNode withWrittenSteps(ObjectNode payload, List<WrittenStep> steps) {
         ArrayNode written = payload.putArray("steps");
-        steps.forEach(step -> withEach(withItsReason(written.addObject().put("kind", step.kind().word()), step).put("text", step.text()), "checklist",
-                step.checklist()));
+        steps.forEach(step -> withEach(withItsFact(withItsReason(written.addObject().put("kind", step.kind().word()), step).put("text", step.text()), step),
+                "checklist", step.checklist()));
         return payload;
     }
 
     private static ObjectNode withItsReason(ObjectNode written, WrittenStep step) {
         return step.reason() == null ? written : written.put("reason", step.reason());
+    }
+
+    private static ObjectNode withItsFact(ObjectNode written, WrittenStep step) {
+        return step.namesAFact() ? written.put("fact", step.fact()) : written;
+    }
+
+    private static ObjectNode withStepEvidence(ObjectNode payload, StepEvidence evidence) {
+        return switch (evidence) {
+            case StepCheck check -> withStepCheck(payload, check);
+            case MetFact met -> withMetFact(payload, met);
+        };
+    }
+
+    private static ObjectNode withMetFact(ObjectNode payload, MetFact met) {
+        return payload.put("fact", met.fact()).put("shownBy", met.shownBy()).put("at", Columns.text(met.at()));
     }
 
     private static ObjectNode withStepCheck(ObjectNode payload, StepCheck check) {

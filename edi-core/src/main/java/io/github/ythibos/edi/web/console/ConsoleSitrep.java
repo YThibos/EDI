@@ -136,7 +136,7 @@ public record ConsoleSitrep(
     }
 
     public record Step(String call, String task, int number, String kind, String reason, String text, List<Piece> pieces, List<String> checklist,
-            boolean done, StepCheckShown check) {
+            boolean done, StepCheckShown check, String factUnreadable, Instant waitsSince) {
 
         public Step {
             pieces = List.copyOf(pieces);
@@ -148,6 +148,7 @@ public record ConsoleSitrep(
 
         public static final String PASSED = "passed";
         public static final String FAILED = "failed";
+        public static final String MET = "met";
         public static final String NOT_CHECKED = "not-checked";
         public static final String PUT_BACK = "put-back";
     }

@@ -39,7 +39,7 @@ const LAMP_STEPS: MergedDelivery = {
   title: 'Fit the lamp',
   projects: ['harness'],
   steps: [
-    { call: 'step:fit-lamp:1', task: 'fit-lamp', number: 1, kind: 'do', reason: null, text: 'Run edi up.', pieces: [prose('Run edi up.')], checklist: [], done: false, check: null },
+    { call: 'step:fit-lamp:1', task: 'fit-lamp', number: 1, kind: 'do', reason: null, text: 'Run edi up.', pieces: [prose('Run edi up.')], checklist: [], done: false, check: null, factUnreadable: null, waitsSince: null },
     {
       call: 'step:fit-lamp:2',
       task: 'fit-lamp',
@@ -51,6 +51,8 @@ const LAMP_STEPS: MergedDelivery = {
       checklist: ['its lamp is green', 'its log is quiet'],
       done: false,
       check: null,
+      factUnreadable: null,
+      waitsSince: null,
     },
   ],
   notes: ['The old gateway stays in the store room.'],
@@ -410,6 +412,36 @@ describe('CaptainsList', () => {
     expect(texts(list, '.sr-evidence__answer')).toEqual(['the core is stopped', '200']);
     expect(texts(list, '.sr-evidence__because')).toEqual(['The gateway is behind your sign-in.', 'You put it back, so only your tick closes it.']);
     expect(texts(list, '.sr-entry__sub')).toEqual(['2 tests · 1 to-do · 0 of 3 done · harness']);
+  });
+
+  it('says under a step that its fact cannot be read, that it was met when it was put back, and how long a step no fact judges has waited', async () => {
+    const [first, second] = LAMP_STEPS.steps;
+    const since = '2026-10-12T05:30:00Z';
+    const shownBy = 'machine.yaml in the config directory holds walkThrough.mostStops = 12';
+    const list = await listed(
+      sitrepFixture({
+        decisions: [],
+        generated: '2026-10-15T05:30:00Z',
+        mergedDeliveries: [
+          {
+            ...LAMP_STEPS,
+            steps: [
+              { ...first, factUnreadable: 'the repository is unreachable', waitsSince: since },
+              second,
+              { ...second, call: 'step:fit-lamp:3', number: 3, waitsSince: since, check: { outcome: 'put-back', command: null, answer: null, because: shownBy, at: since } },
+            ],
+          },
+        ],
+      }),
+    );
+
+    await toggle(list, 'steps:fit-lamp');
+
+    expect(texts(list, '.sr-box__unreadable')).toEqual(['I cannot read whether it is met: the repository is unreachable']);
+    expect(texts(list, '.sr-box__from')).toEqual(['waiting for 3 days', 'waiting for 3 days']);
+    expect(text(list, '.sr-evidence__outcome')).toContain('I read it and it is met');
+    expect(texts(list, '.sr-evidence__because')).toEqual(['You put it back, so only your tick closes it.', shownBy]);
+    expect(list.querySelector('.sr-evidence__command')).toBeNull();
   });
 
   it('says why a tick did not land', async () => {

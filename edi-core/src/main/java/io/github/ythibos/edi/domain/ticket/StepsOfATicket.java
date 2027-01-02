@@ -53,8 +53,8 @@ public record StepsOfATicket(Ticket ticket, List<StepsOfALanding> landings) {
         return new StepsOfATicket(ticket, landings.stream().map(landing -> landing.holdingOnly(held)).toList());
     }
 
-    public StepStanding standingOf(StepAfterLanding step) {
-        return landings.stream().filter(landing -> landing.task().equals(step.task())).findFirst().orElseThrow().standingOf(step);
+    public StepsOfALanding landingOf(StepAfterLanding step) {
+        return landings.stream().filter(landing -> landing.task().equals(step.task())).findFirst().orElseThrow();
     }
 
     public boolean listsAStepOfTheCaptain() {

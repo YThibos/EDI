@@ -11,7 +11,8 @@ public final class StepExamples {
             "Look (signed in): Open a ship's page as harbour master and see its berth state beside the ship's name.",
             "Look (looks): See the notice's message and its contact line sit under the title, in Dutch and in French.",
             "Word (server): Make the folder for the tide files on the test server and name it in the application's settings.",
-            "Check: `edi health` -> it names the worker user and a running service");
+            "Check: `edi health` -> it names the worker user and a running service",
+            "Word (another team): Ask the harbour team to accept the tide table's request. Met once: `merged https://forge.example.org/harbour/tides/pull/12`.");
 
     private static final Map<String, String> REFUSED = refused();
 

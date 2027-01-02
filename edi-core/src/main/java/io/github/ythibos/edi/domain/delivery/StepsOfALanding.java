@@ -1,11 +1,13 @@
 package io.github.ythibos.edi.domain.delivery;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Predicate;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import io.github.ythibos.edi.domain.call.CallKey;
@@ -13,19 +15,22 @@ import io.github.ythibos.edi.domain.delivery.StepStanding.NotChecked;
 import io.github.ythibos.edi.domain.delivery.StepStanding.PutBack;
 import io.github.ythibos.edi.domain.delivery.StepStanding.Replaced;
 import io.github.ythibos.edi.domain.delivery.StepStanding.TickedByTheCaptain;
-import io.github.ythibos.edi.domain.delivery.StepStanding.TickedOnACheck;
+import io.github.ythibos.edi.domain.delivery.StepStanding.TickedOnAFact;
 import io.github.ythibos.edi.domain.delivery.StepStanding.Waiting;
 import io.github.ythibos.edi.domain.event.DomainEvent;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingClosed;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingMet;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingNotChecked;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepAfterLandingPutBack;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepFactReadable;
+import io.github.ythibos.edi.domain.event.DomainEvent.StepFactUnreadable;
 import io.github.ythibos.edi.domain.event.DomainEvent.StepsAfterLandingListed;
 import io.github.ythibos.edi.domain.event.DomainEvent.StopReplaced;
 import io.github.ythibos.edi.domain.task.TaskId;
 
 public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Integer, StepStanding> standings, List<String> goodToKnow,
-        List<String> proven, boolean looksHeldBack) {
+        List<String> proven, Map<Integer, String> unreadableFacts, Map<Integer, Instant> listedAt, boolean looksHeldBack) {
 
     private static final StepStanding WAITING = new Waiting();
 
@@ -34,19 +39,28 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
         standings = Map.copyOf(standings);
         goodToKnow = List.copyOf(goodToKnow);
         proven = List.copyOf(proven);
+        unreadableFacts = Map.copyOf(unreadableFacts);
+        listedAt = Map.copyOf(listedAt);
     }
 
     public StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Integer, StepStanding> standings, List<String> goodToKnow,
             List<String> proven) {
-        this(task, steps, standings, goodToKnow, proven, false);
+        this(task, steps, standings, goodToKnow, proven, Map.of(), Map.of(), false);
+    }
+
+    public static List<StepsOfALanding> amongRecorded(List<RecordedStepEvent> recorded) {
+        Map<TaskId, Instant> listings = latestListingMomentOfEachTask(recorded);
+        return amongEvents(recorded.stream().map(RecordedStepEvent::event).toList()).stream().map(landing -> landing.listedAsIn(listings)).toList();
     }
 
     public static List<StepsOfALanding> amongEvents(List<DomainEvent> stepEvents) {
         Map<TaskId, Map<Integer, StepStanding>> standingsOfEachTask = standingsOfEachTask(stepEvents);
+        Map<TaskId, Map<Integer, String>> unreadableFactsOfEachTask = unreadableFactsOfEachTask(stepEvents);
         WritersOfKeptStops writers = WritersOfKeptStops.among(stepEvents);
         return latestListingOfEachTask(stepEvents).values().stream()
                 .map(listing -> new StepsOfALanding(listing.task(), numbered(listing).stream().map(writers::withItsWriter).toList(),
-                        standingsOfEachTask.getOrDefault(listing.task(), Map.of()), listing.goodToKnow(), listing.proven()))
+                        standingsOfEachTask.getOrDefault(listing.task(), Map.of()), listing.goodToKnow(), listing.proven(),
+                        unreadableFactsOfEachTask.getOrDefault(listing.task(), Map.of()), Map.of(), false))
                 .toList();
     }
 
@@ -59,11 +73,17 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
     }
 
     public StepsOfALanding withLooksHeldBack() {
-        return new StepsOfALanding(task, steps, standings, goodToKnow, proven, true);
+        return new StepsOfALanding(task, steps, standings, goodToKnow, proven, unreadableFacts, listedAt, true);
     }
 
     public StepsOfALanding holdingOnly(Predicate<StepAfterLanding> held) {
-        return new StepsOfALanding(task, steps.stream().filter(held).toList(), standings, goodToKnow, proven, looksHeldBack);
+        return new StepsOfALanding(task, steps.stream().filter(held).toList(), standings, goodToKnow, proven, unreadableFacts, listedAt, looksHeldBack);
+    }
+
+    private StepsOfALanding listedAsIn(Map<TaskId, Instant> listings) {
+        Map<Integer, Instant> moments = steps.stream().filter(step -> listings.containsKey(step.writtenBy()))
+                .collect(Collectors.toMap(StepAfterLanding::number, step -> listings.get(step.writtenBy())));
+        return new StepsOfALanding(task, steps, standings, goodToKnow, proven, unreadableFacts, moments, looksHeldBack);
     }
 
     public boolean hasAnOpenLook() {
@@ -79,7 +99,7 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
     }
 
     public List<OpenCheck> openChecks() {
-        return openForThePrimary().stream().map(step -> new OpenCheck(step, standingOf(step))).toList();
+        return openForThePrimary().stream().map(step -> new OpenCheck(step, standingOf(step), unreadableFactOf(step))).toList();
     }
 
     public List<StepAfterLanding> openStops() {
@@ -95,11 +115,31 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
     }
 
     public List<StepAfterLanding> stepsOfTheCaptain() {
-        return steps.stream().filter(step -> !isReplaced(step) && checkThatTicked(step).isEmpty() && isForTheCaptain(step)).toList();
+        return steps.stream().filter(step -> !isReplaced(step) && standingOf(step).evidenceThatTicked().isEmpty() && isForTheCaptain(step)).toList();
     }
 
-    public List<CheckedStep> stepsTickedOnACheck() {
-        return steps.stream().flatMap(step -> checkThatTicked(step).map(check -> new CheckedStep(step, check)).stream()).toList();
+    public List<CheckedStep> stepsTickedOnEvidence() {
+        return steps.stream().flatMap(step -> standingOf(step).evidenceThatTicked().map(evidence -> new CheckedStep(step, evidence)).stream()).toList();
+    }
+
+    public List<StepAfterLanding> openToTheirFact() {
+        return steps.stream().filter(this::isOpenToItsFact).toList();
+    }
+
+    public Optional<String> unreadableFactOf(StepAfterLanding step) {
+        return Optional.ofNullable(unreadableFacts.get(step.number())).filter(_ -> isOpenToItsFact(step));
+    }
+
+    public Optional<Instant> waitsUnjudgedSince(StepAfterLanding step) {
+        return Optional.ofNullable(listedAt.get(step.number())).filter(_ -> standingOf(step).isOpen() && !isJudgedByItsFact(step));
+    }
+
+    private boolean isJudgedByItsFact(StepAfterLanding step) {
+        return isOpenToItsFact(step) && unreadableFactOf(step).isEmpty();
+    }
+
+    private boolean isOpenToItsFact(StepAfterLanding step) {
+        return step.written().namesAFact() && standingOf(step).letsAFactTickIt();
     }
 
     public StepStanding standingOf(StepAfterLanding step) {
@@ -130,10 +170,6 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
         return standingOf(step) instanceof Replaced;
     }
 
-    private Optional<StepCheck> checkThatTicked(StepAfterLanding step) {
-        return standingOf(step) instanceof TickedOnACheck(StepCheck check) ? Optional.of(check) : Optional.empty();
-    }
-
     private static Map<TaskId, Map<Integer, StepStanding>> standingsOfEachTask(List<DomainEvent> stepEvents) {
         Map<TaskId, Map<Integer, StepStanding>> standings = new HashMap<>();
         stepEvents.forEach(event -> follow(event, standings.computeIfAbsent(event.task(), _ -> new HashMap<>())));
@@ -144,11 +180,32 @@ public record StepsOfALanding(TaskId task, List<StepAfterLanding> steps, Map<Int
         switch (event) {
             case StepAfterLandingClosed closed -> standings.put(closed.step(), new TickedByTheCaptain());
             case StepAfterLandingChecked checked -> standings.put(checked.step(), StepStanding.after(checked.check()));
+            case StepAfterLandingMet met -> standings.put(met.step(), new TickedOnAFact(met.met()));
             case StepAfterLandingNotChecked notChecked -> standings.put(notChecked.step(), new NotChecked(notChecked.because(), notChecked.at()));
             case StopReplaced replaced -> standings.put(replaced.step(), Replaced.after(standings.getOrDefault(replaced.step(), WAITING)));
-            case StepAfterLandingPutBack putBack -> standings.put(putBack.step(), new PutBack(putBack.check()));
+            case StepAfterLandingPutBack putBack -> standings.put(putBack.step(), new PutBack(putBack.evidence()));
             default -> { }
         }
+    }
+
+    private static Map<TaskId, Map<Integer, String>> unreadableFactsOfEachTask(List<DomainEvent> stepEvents) {
+        Map<TaskId, Map<Integer, String>> unreadable = new HashMap<>();
+        stepEvents.forEach(event -> followTheFact(event, unreadable.computeIfAbsent(event.task(), _ -> new HashMap<>())));
+        return unreadable;
+    }
+
+    private static void followTheFact(DomainEvent event, Map<Integer, String> unreadable) {
+        switch (event) {
+            case StepFactUnreadable fact -> unreadable.put(fact.step(), fact.because());
+            case StepFactReadable fact -> unreadable.remove(fact.step());
+            default -> { }
+        }
+    }
+
+    private static Map<TaskId, Instant> latestListingMomentOfEachTask(List<RecordedStepEvent> recorded) {
+        Map<TaskId, Instant> moments = new HashMap<>();
+        recorded.stream().filter(event -> event.event() instanceof StepsAfterLandingListed).forEach(listed -> moments.put(listed.event().task(), listed.at()));
+        return moments;
     }
 
     private static Map<TaskId, StepsAfterLandingListed> latestListingOfEachTask(List<DomainEvent> stepEvents) {

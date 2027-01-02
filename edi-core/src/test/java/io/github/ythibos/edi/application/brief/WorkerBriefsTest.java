@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
+import io.github.ythibos.edi.domain.delivery.StepFact;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
 import io.github.ythibos.edi.domain.project.DeliveryMode;
@@ -220,7 +221,10 @@ class WorkerBriefsTest {
                 "Each step opens with whom it needs, since EDI refuses the done otherwise: `Look (<reason>):` is for the captain's eyes, reason `signed in`,"
                         + " `looks`, `reads` or `own device`; `Word (<reason>):` is for the captain's authority, reason `server`, `credential`, `database`,"
                         + " `release`, `root`, `deletion` or `another team`; and `Check:` is EDI's, and holds a command in a code span, ` -> `, and the answer"
-                        + " that passes. Prove what you can before the done; a note with a `Look` lists what was proven, and how, under `## Proven before the merge`. A done is refused for an update, a choice, a story"
+                        + " that passes. A step may end, before its checklist, with the one fact that shows it done, as in `` Met once:"
+                        + " `merged https://forge.example.org/harbour/tides/pull/12`. ``, and EDI reads that fact itself at your done, at the merge and in every"
+                        + " delivery round: it refuses a step that is already met, and ticks one that is met later with the fact as its evidence. The fact is one"
+                        + " of these: " + StepFact.FORMS + ". Prove what you can before the done; a note with a `Look` lists what was proven, and how, under `## Proven before the merge`. A done is refused for an update, a choice, a story"
                         + " push, later work, a fixed answer under `Look`, more than 10 looks for the ticket, and more than 2 asks for the captain's word.\n",
                 "Each step stands on its own: four words or more outside code spans and links in a `Look` or a `Word`;",
                 "no pointer such as \"above\", \"below\", \"earlier\", \"previous\", \"the following\", \"that directory\" or \"this directory\";",

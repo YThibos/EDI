@@ -155,11 +155,13 @@ export interface StepAfterLanding {
   pieces: StepPiece[];
   done: boolean;
   check: StepCheck | null;
+  factUnreadable: string | null;
+  waitsSince: string | null;
 }
 
 export type StepCheck =
   | { outcome: 'passed' | 'failed' | 'put-back'; command: string; answer: string; because: null; at: string }
-  | { outcome: 'not-checked'; command: null; answer: null; because: string; at: string };
+  | { outcome: 'not-checked' | 'met' | 'put-back'; command: null; answer: null; because: string; at: string };
 
 export interface CheckedStep {
   title: string;

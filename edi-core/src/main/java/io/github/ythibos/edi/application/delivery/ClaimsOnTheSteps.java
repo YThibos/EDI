@@ -11,6 +11,7 @@ import io.github.ythibos.edi.domain.delivery.AsksOfTheCaptain;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
 import io.github.ythibos.edi.domain.delivery.StepGap;
 import io.github.ythibos.edi.domain.delivery.StepTextRules;
+import io.github.ythibos.edi.domain.delivery.StepsAlreadyMet;
 import io.github.ythibos.edi.domain.delivery.WalkThroughRewrite;
 import io.github.ythibos.edi.domain.task.TaskId;
 
@@ -18,10 +19,12 @@ import io.github.ythibos.edi.domain.task.TaskId;
 public class ClaimsOnTheSteps {
 
     private final StepsAfterLanding steps;
+    private final StepFactReader facts;
     private final MachineProfile machine;
 
-    public ClaimsOnTheSteps(StepsAfterLanding steps, MachineProfile machine) {
+    public ClaimsOnTheSteps(StepsAfterLanding steps, StepFactReader facts, MachineProfile machine) {
         this.steps = steps;
+        this.facts = facts;
         this.machine = machine;
     }
 
@@ -31,7 +34,8 @@ public class ClaimsOnTheSteps {
                     + "` section holding one numbered step per line, or the single line `" + DeliveryNote.NO_STEPS_LINE + "`");
         }
         TaskId task = workplace.task().id();
-        return Stream.of(linesOutsideTheFormat(workplace, note), gapsOfEachStep(task, note), stopsLeftOut(task, note), asksOf(note).gaps()).flatMap(List::stream).toList();
+        return Stream.of(linesOutsideTheFormat(workplace, note), gapsOfEachStep(task, note), stepsAlreadyMet(task, note), stopsLeftOut(task, note), asksOf(note).gaps())
+                .flatMap(List::stream).toList();
     }
 
     private static List<String> linesOutsideTheFormat(Workplace workplace, DeliveryNote note) {
@@ -43,6 +47,10 @@ public class ClaimsOnTheSteps {
 
     private List<String> gapsOfEachStep(TaskId task, DeliveryNote note) {
         return StepTextRules.gapsIn(note, steps.openBesideTheWalkThroughOf(task), steps.openStopsBeside(task)).stream().map(StepGap::inWords).toList();
+    }
+
+    private List<String> stepsAlreadyMet(TaskId task, DeliveryNote note) {
+        return StepsAlreadyMet.gapsIn(note, facts.readingsOf(note.stepsAfterLanding()), steps.openStopsBeside(task)).stream().map(StepGap::inWords).toList();
     }
 
     private List<String> stopsLeftOut(TaskId task, DeliveryNote note) {

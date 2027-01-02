@@ -244,7 +244,8 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
     }
 
     private String checkLine(OpenCheck check) {
-        return check.step().call() + check.failure().map(this::failedAt).orElse("  not run yet") + "  " + WorkerWords.quoted(check.step().written().text());
+        return check.step().call() + check.failure().map(this::failedAt).orElse("  not run yet") + "  " + WorkerWords.quoted(check.step().written().textWithItsFact())
+                + check.unreadableFact().map(because -> "  its fact cannot be read: " + because).orElse("");
     }
 
     private String failedAt(StepCheck failure) {

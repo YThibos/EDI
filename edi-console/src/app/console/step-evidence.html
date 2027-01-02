@@ -1,4 +1,4 @@
-<div class="sr-evidence" [class.sr-evidence--passed]="check().outcome === 'passed'" [class.sr-evidence--failed]="check().outcome === 'failed'">
+<div class="sr-evidence" [class.sr-evidence--passed]="check().outcome === 'passed' || check().outcome === 'met'" [class.sr-evidence--failed]="check().outcome === 'failed'">
   <div class="sr-evidence__outcome">{{ outcome() }} · {{ checkedAt() }}</div>
   @if (check().outcome === 'put-back') {
     <div class="sr-evidence__because">You put it back, so only your tick closes it.</div>

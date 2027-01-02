@@ -69,6 +69,8 @@ description: >-
   A done is refused for an update, a choice, a story push, later work, a fixed answer under `Look`, more than 10 looks for the ticket, or the number `walkThrough.mostStops` in `config/machine.yaml` sets, and more than 2 asks for the captain's word; when a worker asks for a higher limit because each look needs the captain's eyes, put it to the captain and set it there.
   The looks of a ticket are one walk-through: each slice's note repeats an open stop of another slice word for word as a `Look`, or names it under `## Stops left out` as `` - `step:<task>:<number>`: <why> ``, and a done that does neither is refused.
   While a slice of the ticket is at work its walk-through waits in a quiet line of the sitrep page, so ask the captain for none of it until then; he opens it sooner with "Walk it now", and a stop he walked early is ticked on its own.
+- A step may end, before its checklist, with the one fact that shows it done, `` Met once: `<fact>`. ``, which you read yourself and never run: `installed <task>` for a change of EDI, `story <task>`, `merged <the request's full URL>` of a registered project, or `setting <file> <key> = <value>` of `machine.yaml`, `projects.yaml` or `personal.yaml` in the `config` directory.
+  A step already met is refused at the done, and one met later is ticked in the next delivery round with the fact as its evidence under "Checked for you"; a fact you cannot read leaves the step open and says why, on the page or, for a `Check:`, in the session-start digest, so put its cause right.
 - Each step also stands on its own: four words or more outside code spans and links in a `Look` or a `Word`, no pointer such as "above", "below", "earlier", "previous", "the following", "that directory" or "this directory", a document as a link that opens and never a bare `.md`, `.html`, `.pdf`, `.png`, `.txt` or `.json` path, a link into the note only to a heading it has, and no step equal to another of the note or, a stop it keeps aside, to an open step of another ship of its ticket, or on an evergreen key of another task on that key.
   A link in a step opens from the captain's browser: `#<heading>` opens that section of the note on the console, a relative path the repository's file on the forge at the merged commit, and an absolute path inside the task's directory that file from the console; any other path on the machine shows as code with a button that copies its `file:` address.
   An indented list under a step is its checklist, and the bullets under `## Good to know after the merge` are notes, never steps, never counted and never ticked.
@@ -77,6 +79,7 @@ description: >-
   - "Look (looks): See the notice's message and its contact line sit under the title, in Dutch and in French."
   - "Word (server): Make the folder for the tide files on the test server and name it in the application's settings."
   - "Check: `edi health` -> it names the worker user and a running service"
+  - "Word (another team): Ask the harbour team to accept the tide table's request. Met once: `merged https://forge.example.org/harbour/tides/pull/12`."
 
   These are refused:
   - "Word (server): Run `edi update` on each machine that runs EDI." (an update is never a step)

@@ -11,6 +11,10 @@ import org.springframework.stereotype.Service;
 import io.github.ythibos.edi.adapter.store.DeliveryStore;
 import io.github.ythibos.edi.adapter.store.TaskStore;
 import io.github.ythibos.edi.domain.delivery.Delivery;
+import io.github.ythibos.edi.domain.delivery.FactReading;
+import io.github.ythibos.edi.domain.delivery.FactReading.Met;
+import io.github.ythibos.edi.domain.delivery.FactReading.NotYet;
+import io.github.ythibos.edi.domain.delivery.FactReading.Unreadable;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -54,6 +58,25 @@ public class UpdateWorthQuery {
         return notInstalledAmong(changes, installed.lackingAsJudged(commitsOf(changes)));
     }
 
+    public FactReading installReadingOf(TaskId id) {
+        return deliversToEdiItself(tasks.get(id))
+                ? deliveries.of(id).flatMap(this::changeOf).map(this::installReadingOf).orElseGet(NotYet::new)
+                : new Unreadable(id + " changes another project than EDI, so no installed build holds it.");
+    }
+
+    private FactReading installReadingOf(Landed change) {
+        return installed.lacking(List.of(change.commit())).map(lacking -> lacking.isEmpty() ? heldByTheInstalledBuild(change) : new NotYet())
+                .orElseGet(() -> new Unreadable("the installed build is not recorded or the checkout of EDI cannot say what it holds"));
+    }
+
+    private static FactReading heldByTheInstalledBuild(Landed change) {
+        return new Met("the installed build holds " + change.commit() + ", the commit " + change.task().id() + " landed as");
+    }
+
+    private static boolean deliversToEdiItself(Task task) {
+        return !task.intake().projects().isEmpty() && task.intake().projects().getFirst().isEdiItself();
+    }
+
     private List<Landed> mergedChangesOfEdi() {
         return deliveries.inState(MergeRequestState.MERGED).stream().flatMap(delivery -> changeOf(delivery).stream()).toList();
     }
@@ -85,7 +108,7 @@ public class UpdateWorthQuery {
     private record Landed(Task task, String commit) {
 
         boolean isDeliveredToEdiItself() {
-            return !task.intake().projects().isEmpty() && task.intake().projects().getFirst().isEdiItself();
+            return deliversToEdiItself(task);
         }
 
         ChangeNotInstalled notInstalled() {

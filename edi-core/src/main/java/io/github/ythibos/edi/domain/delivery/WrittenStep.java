@@ -6,13 +6,17 @@ import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
-public record WrittenStep(StepKind kind, String reason, String text, List<String> checklist) {
+public record WrittenStep(StepKind kind, String reason, String text, String fact, List<String> checklist) {
 
     private static final Pattern WHITESPACE = Pattern.compile("\\s+");
     private static final Pattern CLOSING_PUNCTUATION = Pattern.compile("[;,.]$");
 
     public WrittenStep {
         checklist = List.copyOf(checklist);
+    }
+
+    public WrittenStep(StepKind kind, String reason, String text, List<String> checklist) {
+        this(kind, reason, text, null, checklist);
     }
 
     public WrittenStep(StepKind kind, String text, List<String> checklist) {
@@ -25,11 +29,20 @@ public record WrittenStep(StepKind kind, String reason, String text, List<String
 
     static WrittenStep of(String written, List<String> checklist) {
         StepOpening opening = StepOpening.of(written);
-        return new WrittenStep(opening.kind(), opening.reason(), opening.act(), checklist);
+        StepClosing closing = StepClosing.of(opening.act());
+        return new WrittenStep(opening.kind(), opening.reason(), closing.act(), closing.fact(), checklist);
+    }
+
+    public boolean namesAFact() {
+        return fact != null;
+    }
+
+    public String textWithItsFact() {
+        return namesAFact() ? text + " " + StepClosing.naming(fact) : text;
     }
 
     public String wording() {
-        String marked = kind.isMarked() ? kind.markerFor(reason) + " " + text : text;
+        String marked = kind.isMarked() ? kind.markerFor(reason) + " " + textWithItsFact() : textWithItsFact();
         return checklist.isEmpty() ? marked : marked + " (" + String.join("; ", checklist.stream().map(WrittenStep::asListed).toList()) + ")";
     }
 
@@ -44,6 +57,10 @@ public record WrittenStep(StepKind kind, String reason, String text, List<String
     public boolean asksTheSameAs(WrittenStep other) {
         return kind.mayAskTheSameAs(other.kind) && comparable(text).equals(comparable(other.text))
                 && comparableChecklist().equals(other.comparableChecklist());
+    }
+
+    boolean namesTheSameFactAs(WrittenStep other) {
+        return namesAFact() ? other.namesAFact() && comparable(fact).equals(comparable(other.fact)) : !other.namesAFact();
     }
 
     private static String comparable(String text) {

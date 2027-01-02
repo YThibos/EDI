@@ -26,6 +26,7 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestAddress;
 import io.github.ythibos.edi.domain.delivery.MergeRequestState;
 import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
+import io.github.ythibos.edi.domain.delivery.MetFact;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepKind;
 import io.github.ythibos.edi.domain.delivery.WrittenStep;
@@ -327,6 +328,30 @@ class UpdateWorthTest {
         listed(HANG_BELL, StepKind.LOOK, "looks", "See the bell hang in the harbour.");
         listed(RING_BELL, StepKind.WORD, "server", "Make the folder for the tide files on the test server.");
         install(lantern);
+    }
+
+    @Test
+    void ticksAStepThatNamesAChangeOfEdiOnceTheInstalledBuildHoldsIt() throws IOException {
+        install(base);
+        listed(LANTERN, new WrittenStep(StepKind.LOOK, "looks", "See the lantern on the desk.", "installed fit-lantern", List.of()));
+        home.judgeStepsByTheirFacts().judgeEveryOpenStep();
+        assertThat(home.stepsAfterLanding().openOf(LANTERN)).hasSize(1);
+
+        install(lantern);
+        home.judgeStepsByTheirFacts().judgeEveryOpenStep();
+
+        assertThat(home.checkedForTheCaptain().latestFirst()).singleElement().extracting(checked -> checked.checked().evidence())
+                .isEqualTo(new MetFact("installed fit-lantern", "the installed build holds " + lantern + ", the commit fit-lantern landed as", home.clock().now()));
+    }
+
+    @Test
+    void saysThatTheInstalledBuildCannotBeReadWhenNoneIsRecorded() {
+        listed(LANTERN, new WrittenStep(StepKind.WORD, "server", "Make the folder for the tide files.", "installed fit-lantern", List.of()));
+
+        home.judgeStepsByTheirFacts().judgeEveryOpenStep();
+
+        assertThat(home.stepsAfterLanding().landings()).singleElement().satisfies(landing -> assertThat(landing.unreadableFactOf(landing.steps().getFirst()))
+                .contains("the installed build is not recorded or the checkout of EDI cannot say what it holds"));
     }
 
     private String commit(String file, String message) throws IOException {

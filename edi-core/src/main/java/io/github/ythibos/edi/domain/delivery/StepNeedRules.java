@@ -22,6 +22,8 @@ final class StepNeedRules {
         unknownReason(number, step).ifPresent(gaps::add);
         noCommandAndAnswer(number, step).ifPresent(gaps::add);
         fixedAnswerForTheEyes(number, step).ifPresent(gaps::add);
+        unknownFact(number, step).ifPresent(gaps::add);
+        factOutOfPlace(number, step).ifPresent(gaps::add);
         gaps.addAll(NeverAStep.gapsOf(number, askedBy(step)));
         return gaps;
     }
@@ -45,7 +47,7 @@ final class StepNeedRules {
         if (!kind.needsAReason() || kind.reasons().contains(step.reason())) {
             return Optional.empty();
         }
-        WrittenStep reasoned = new WrittenStep(kind, kind.reasons().getFirst(), step.text(), step.checklist());
+        WrittenStep reasoned = new WrittenStep(kind, kind.reasons().getFirst(), step.text(), step.fact(), step.checklist());
         String example = gapsOf(number, reasoned).isEmpty() ? ", as in " + openedAs(kind, step) : "";
         return Optional.of(new StepGap(number, "gives `" + step.reason() + "` as its reason, which is none of those of a `" + kind.opener() + "`",
                 "give " + kind.reasonsInWords() + example + ", or prove it before the done when none of them holds"));
@@ -65,6 +67,23 @@ final class StepNeedRules {
         }
         return Optional.of(new StepGap(number, "asks the captain's eyes for a fixed answer",
                 PROVE_IT_WITH_A_TEST + ", or write it as " + CHECK_FORM));
+    }
+
+    private static Optional<StepGap> unknownFact(int number, WrittenStep step) {
+        if (!step.namesAFact() || StepFact.written(step.fact()).isPresent()) {
+            return Optional.empty();
+        }
+        return Optional.of(new StepGap(number, "is met once " + CodeSpans.around(step.fact()) + ", which is not on the closed list of facts",
+                "name one of these: " + StepFact.FORMS + "; or leave the fact out when none of them shows the step done"));
+    }
+
+    private static Optional<StepGap> factOutOfPlace(int number, WrittenStep step) {
+        if (!CodeSpans.removedFrom(step.wholeText()).contains(StepFact.MARKER)) {
+            return Optional.empty();
+        }
+        return Optional.of(new StepGap(number, "says `" + StepFact.MARKER + "` elsewhere than at its end, or more than once",
+                "end the step itself, before its checklist, with one fact in a code span, as in"
+                        + " \"Met once: `merged https://forge.example.org/harbour/tides/pull/12`.\""));
     }
 
     private static boolean asksAFixedAnswer(WrittenStep step) {
