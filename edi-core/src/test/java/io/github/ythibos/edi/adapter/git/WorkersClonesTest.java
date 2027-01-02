@@ -10,6 +10,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.ythibos.edi.adapter.process.ExternalPrograms;
 import io.github.ythibos.edi.domain.branch.BranchName;
@@ -85,6 +87,23 @@ class WorkersClonesTest {
         assertThat(made.run("config", "--local", "--list")).doesNotContainIgnoringCase("extraheader", "secret");
         assertThat(made.run("remote", "get-url", "origin").strip()).isEqualTo(objects.toString());
         assertThat(made.run("remote", "get-url", "--push", "origin").strip()).isEqualTo(FORGE);
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"core.askPass", "core.sshCommand", "http.cookieFile", "http.https://forge.example.org.cookieFile", "http.sslCert",
+        "http.https://forge.example.org.sslKey", "lfs.url"})
+    void leavesEveryOtherSettingGitLogsInThroughOutOfACopy(String setting) throws IOException {
+        clone.configure(setting, "https://someone:secret@forge.example.org/").configure("user.signingKey", "kept");
+
+        clones.cloneFrom(objects, copy, "origin/main");
+
+        FixtureRepository made = FixtureRepository.at(copy.directory());
+        assertThat(made.run("config", "--local", "--list")).doesNotContain("secret").contains("user.signingkey=kept");
+
+        made.configure(setting, "https://someone:secret@forge.example.org/");
+        clones.readTheForgeThroughTheCore(objects, copy, FORGE);
+
+        assertThat(made.run("config", "--local", "--list")).doesNotContain("secret").contains("user.signingkey=kept");
     }
 
     @Test

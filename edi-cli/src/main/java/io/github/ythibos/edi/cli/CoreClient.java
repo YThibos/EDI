@@ -32,7 +32,11 @@ final class CoreClient {
     }
 
     CoreReply get(CoreConnection core, String path, String accepted) {
-        return exchange(core, request(core, path, accepted, ANSWER_PATIENCE).GET());
+        return get(core, path, accepted, ANSWER_PATIENCE);
+    }
+
+    CoreReply get(CoreConnection core, String path, String accepted, Duration patience) {
+        return exchange(core, request(core, path, accepted, patience).GET());
     }
 
     CoreReply post(CoreConnection core, String path, String json, String accepted) {

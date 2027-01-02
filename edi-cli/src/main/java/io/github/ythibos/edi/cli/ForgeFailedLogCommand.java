@@ -13,6 +13,6 @@ final class ForgeFailedLogCommand implements Callable<Integer> {
 
     @Override
     public Integer call() {
-        return core.get("/api/forge/failed-log");
+        return core.getAwaitingLongWork("/api/forge/failed-log");
     }
 }

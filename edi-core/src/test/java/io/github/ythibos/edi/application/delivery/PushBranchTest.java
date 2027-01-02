@@ -115,6 +115,19 @@ class PushBranchTest {
     }
 
     @Test
+    void judgesEveryCommitAgainOnceTheBranchIsGoneFromTheForge() throws IOException {
+        copy.write("lamp.txt", "brass from acme-corp.example\n").commit("HRN-3 Fit the lamp");
+        home.pushBranch().pushTheBranchOf(LAMP);
+        upstream.run("branch", "-D", BRANCH.toString());
+        home.writing("config/publish-denylist", "acme-corp.example\n");
+        copy.write("lamp.txt", "polished brass\n").commit("HRN-3 Polish the lamp");
+
+        assertThatThrownBy(() -> home.pushBranch().pushTheBranchOf(LAMP)).isInstanceOf(Refusal.class).hasMessageContaining("lamp.txt:1");
+
+        assertThat(upstream.run("branch", "--list")).doesNotContain(BRANCH.toString());
+    }
+
+    @Test
     void pushesNothingMoreToABranchWhoseRequestMerged() throws IOException {
         String head = copy.write("lamp.txt", "brass\n").commit("HRN-3 Fit the lamp").head();
         RegisteredForge registered = home.registry().entryOf(HARNESS).requireForge();

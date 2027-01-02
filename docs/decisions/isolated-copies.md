@@ -77,6 +77,7 @@ The hooks lie outside the copy, nothing in the working tree carries them, and a 
 - Bad: once workers launch as the worker user, the core fetches from a repository another user owns; git 2.56.1 serves such a fetch under its own test switch for a foreign owner, and no test has shown it with a real second user yet (EDI-319).
 - Bad: the task directories moved out of the home keep the group and mode they had, so the worker user cannot reach the ones from before the move by the root's group (EDI-319).
 - Bad: Claude Code's global configuration keeps the trust entry of every copy after the copy is gone.
+- Bad: a worker's fetch shows the base as the core last fetched it, so after a merge EDI did not follow, its `edi validate` is what finds the branch behind, and costs it a second round.
 - Bad: a submodule in a copy counts as a nested repository, so the landed-work test names it.
 - Bad: a worker's status line names its branch without marking uncommitted changes, which only a git command in the copy could tell.
 - Bad: Claude Code keeps its own project memory per repository, so what it noted in one copy is not read in the next; what must last belongs in EDI's memory or the project's files.

@@ -24,7 +24,6 @@ import io.github.ythibos.edi.domain.task.TaskId;
 public class PushBranch {
 
     private static final String ORIGIN = "origin";
-    private static final String ORIGIN_BRANCHES = "refs/remotes/origin/";
 
     private final WorkerContext context;
     private final WorkersCopies copies;
@@ -76,12 +75,14 @@ public class PushBranch {
 
     private void requireACleanPush(Workplace workplace, String head) {
         Path clone = workplace.project().projectClone();
-        publishCheck.requireACleanPush(clone, new RevisionRange(workplace.baseRef() + ".." + head, pushedBefore(workplace, clone)),
-                git.pushUrlOf(clone, ORIGIN), workplace.dispatch().branch().toString());
+        String forge = git.pushUrlOf(clone, ORIGIN);
+        BranchName branch = workplace.dispatch().branch();
+        publishCheck.requireACleanPush(clone, new RevisionRange(workplace.baseRef() + ".." + head, stillOnTheForge(clone, forge, branch)), forge,
+                branch.toString());
     }
 
-    private List<String> pushedBefore(Workplace workplace, Path clone) {
-        return git.commitAt(clone, ORIGIN_BRANCHES + workplace.dispatch().branch()).stream().toList();
+    private List<String> stillOnTheForge(Path clone, String forge, BranchName branch) {
+        return git.headPublishedAt(clone, forge, branch).filter(published -> git.hasRef(clone, published)).stream().toList();
     }
 
     public record PushedBranch(BranchName branch, String head, ForgeRepository repository) {

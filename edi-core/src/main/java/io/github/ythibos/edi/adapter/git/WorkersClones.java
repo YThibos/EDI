@@ -31,6 +31,9 @@ public class WorkersClones {
     private static final List<String> SETTINGS_OF_ONE_REPOSITORY = List.of("core.repositoryformatversion", "core.bare", "core.worktree", "core.hookspath",
             "core.filemode", "core.logallrefupdates", "extensions.", "remote.", "branch.", "submodule.", "include.", "includeif.");
 
+    private static final List<String> LOGIN_SETTINGS = List.of("core.askpass", "core.sshcommand");
+    private static final List<String> HTTP_LOGINS = List.of(".extraheader", ".cookiefile", ".sslcert", ".sslkey");
+
     private final Git git;
 
     public WorkersClones(Git git) {
@@ -162,7 +165,8 @@ public class WorkersClones {
         }
 
         boolean opensTheForge() {
-            return name().startsWith("credential.") || name().endsWith(".extraheader") || name().startsWith("url.") && name().contains("@");
+            return name().startsWith("credential.") || LOGIN_SETTINGS.contains(name()) || name().startsWith("http.") && HTTP_LOGINS.stream().anyMatch(name()::endsWith)
+                    || name().startsWith("url.") && name().contains("@") || name().startsWith("lfs.") && value.contains("@");
         }
 
         private String name() {

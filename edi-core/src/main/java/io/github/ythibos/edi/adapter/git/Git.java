@@ -79,6 +79,15 @@ public class Git {
                 .withVariables(NO_PROMPT_FOR_A_CREDENTIAL)).outputOfSuccess();
     }
 
+    public Optional<String> headPublishedAt(Path clone, String url, BranchName branch) {
+        String published = "\t" + BRANCHES + branch;
+        return programs.run(ProgramCall.of(Program.GIT, null, clone, commandLineOf("ls-remote", "--quiet", url, BRANCHES + branch))
+                .withVariables(NO_PROMPT_FOR_A_CREDENTIAL)).outputOfSuccess().lines()
+                .filter(line -> line.endsWith(published))
+                .map(line -> line.substring(0, line.length() - published.length()))
+                .findFirst();
+    }
+
     public boolean hasRef(Path repository, String ref) {
         return run(repository, "rev-parse", "--verify", "--quiet", ref + "^{commit}").succeeded();
     }
