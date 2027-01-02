@@ -219,6 +219,18 @@ class UrgentWorkTest {
     }
 
     @Test
+    void takesTheCaptainsWordWhileThePriorityCannotBeReadOnlyForAnOverrideThatNamesTheSmallerModel() {
+        CallingSession session = primarySession();
+        captainSays(session, "Sonnet will do for the lamp.", CaptainWordAct.SMALLER_MODEL);
+        home.forge().answersNoIssues();
+
+        assertThatThrownBy(() -> dispatched(null, session)).isInstanceOf(Refusal.class).hasMessage(REFUSED_UNREAD);
+        assertThatThrownBy(() -> dispatched(CaptainOverride.ofTheEffortAlone(SONNET_HIGH, "high will do"), session)).isInstanceOf(Refusal.class)
+                .hasMessage(REFUSED_UNREAD);
+        assertThat(dispatched(ON_SONNET, session).launched().worker().route()).isEqualTo(SONNET_HIGH);
+    }
+
+    @Test
     void launchesWhatRunsOnTheModelForUrgentWorkOrBuildsNothingWhileThePriorityCannotBeRead() {
         home.storingWithTheirItemsRead(List.of(WorkerFixtures.sizedShip("fit-horn", "EDI", "EDI-4", TaskSize.M), WorkerFixtures.queuedShip("tell-tale", "EDI", "EDI-5")));
         home.forge().answersNoIssues();

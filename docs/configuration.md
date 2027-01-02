@@ -242,7 +242,7 @@ The `urgent` entry names the model and effort for urgent work, as `use`, and the
 The label is read from the issues of a GitHub repository, so on a project on GitLab, or without a forge, no item counts as urgent and the entry changes nothing.
 The loader refuses an `urgent` entry without a reason or on a model the machine profile does not allow, naming the file; without the entry an urgent item routes as any other, and `edi health` says that the route is missing.
 An override to a model below the urgent one is refused, and nothing is launched, until the captain's word is recorded on that task with `edi captain said --task <task> --for smaller-model --message <n>`, or the captain chose a dialog option that opens with `smaller-model` and names that task and no other; the word holds for that task and its relaunches.
-When the repository does not answer, so the priority cannot be read, a task that would run below the urgent model is not launched either, and trying again is enough.
+When the repository does not answer, so the priority cannot be read, a task that would run below the urgent model is not launched either, and trying again is enough; only an override to a smaller model with the captain's word for it recorded on that task goes on.
 `edi brief` and the dispatch's answer name the model and the rule that chose it, with the size it matched.
 A note that rewrites a live worker's brief keeps the model the worker was launched on, and names it "as at its launch" when the rules no longer choose it or no longer load.
 The `pipeline` entry names the model and effort of the validation pipeline's agent, and EDI writes it into the pipeline's own configuration at every worker launch ([pipeline-agent](decisions/pipeline-agent.md)).
