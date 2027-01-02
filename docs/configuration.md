@@ -294,6 +294,7 @@ The publish check refuses outgoing commits that carry any term of a list it chec
 |---|---|---|
 | `EDI_HOME` | `~/.edi` | the EDI home; `edi` refuses the default inside a worker's isolated copy, a validation's working directory and under a test runner |
 | `EDI_PRIMARY_LAUNCH_KEY` | none | the key `edi up` gives the primary session, which the core asks of every change to the fleet and of `edi console` |
+| `EDI_BROWSER` | set by the core in a worker's session | the headless Chrome or Chromium a worker opens pages in, absent where the machine has none ([workers-browser](decisions/workers-browser.md)) |
 | `EDI_CHECKOUT` | `~/EDI` | the EDI repository `helloedi`, `edi up` and `edi update` use |
 | `EDI_CORE` | `edi-core` next to `edi` | the core executable |
 | `EDI_BIN` | `~/.local/bin` | where `ops/install.sh` installs the executables |

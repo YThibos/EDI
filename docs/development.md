@@ -25,6 +25,20 @@ Every test, script and validation step that runs `edi` sets `EDI_HOME` to a thro
 CI runs the full build, `./mvnw verify` and the optimised native build, on every pull request, and its run on the last commit is the full-build evidence; locally a change runs the tests it touches, the fast profile and its own end-to-end checks, and a wider build only to diagnose a CI failure ([worker-brief](decisions/worker-brief.md)).
 Where CI cannot run, `./mvnw verify` is the fallback evidence, with a local native check in quick-build mode only when the change can reach the native image; the install builds the optimised image ([local-native-builds](decisions/local-native-builds.md)).
 
+## Looking at the console
+
+`ops/throwaway-console.mjs` starts a core in a home of its own, away from the real home, the workers' tmux server and the developer's browser, and prints a link that signs in to its console once ([workers-browser](decisions/workers-browser.md)).
+It runs until it is stopped, and then deletes that home.
+Take the picture with a tool that keeps the page open, as here: the browser's own `--screenshot` takes it before the console has read its data.
+
+```sh
+./mvnw -pl edi-core -am package -DskipTests        # build the core it starts
+node ops/throwaway-console.mjs <directory>         # the home is made inside this directory; the link is printed
+chrome-devtools-axi open "<the link>"               # signed in, and it stays so for the next commands
+chrome-devtools-axi screenshot sitrep.png
+chrome-devtools-axi stop
+```
+
 ## Continuous integration
 
 `.github/workflows/ci.yml` builds and tests on the JVM, builds the native executables and runs the smoke test, and runs four scanners on every push and pull request ([dependency-upkeep-and-scanners](decisions/dependency-upkeep-and-scanners.md)): OWASP Dependency-Check, `npm audit` over the console's build dependencies, whose exceptions, each for an advisory with no fixed version, are kept with their reason and review date in `edi-console/npm-audit-exceptions.json`, a SonarQube Community Build quality gate, and the publish guard with gitleaks ([publish-guard](decisions/publish-guard.md)).

@@ -16,6 +16,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.browser.CaptainsBrowser;
+import io.github.ythibos.edi.adapter.browser.WorkersBrowser;
 import io.github.ythibos.edi.adapter.build.ProjectBuild;
 import io.github.ythibos.edi.adapter.fork.ForkBacklogReader;
 import io.github.ythibos.edi.adapter.fork.ForkEnvironment;
@@ -914,6 +915,14 @@ public final class TestHome {
         return workerTokens;
     }
 
+    public Path browserCaches() {
+        return home.root().resolve("browser-caches");
+    }
+
+    private WorkersBrowser workersBrowser() {
+        return new WorkersBrowser(programs, home, "", browserCaches());
+    }
+
     public LaunchWorker launchWorker() {
         return launchWorkerOn(runtime);
     }
@@ -922,7 +931,7 @@ public final class TestHome {
         return new LaunchWorker(home, workersRoot, tasks, dispatches, workers, adoptions, boards, leaveTheOutageList(), events, registry, machineProfile(),
                 dispatchRulesFile(), isolatedCopies(), new WorkerPlaces(workers, tasks, primaryTasks, runsOfRecord(), workerRuntime, processes), new WorkerBriefs(),
                 writtenBriefs(), gatherBriefFacts(), resumeNotes(), new Handovers(git, workersCopies, resumeNotes(), runsOfRecord(), researchBeforeImplementation(), transaction),
-                workerTokens(), workerRuntime, processes, machineBoot(), taskStages(), meters, clock, transaction);
+                workerTokens(), workerRuntime, processes, machineBoot(), workersBrowser(), taskStages(), meters, clock, transaction);
     }
 
     private ResumeNotes resumeNotes() {

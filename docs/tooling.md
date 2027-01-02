@@ -15,6 +15,7 @@ Each program is started only from the adapter that owns it ([ports-and-architect
 | `gitleaks` | the publish check's secret scan | - |
 | `curl`, `unzip` | the speech install, which fetches the pinned speech files and takes espeak-ng and the NVIDIA libraries out of their wheels ([speech-install](decisions/speech-install.md)) | - |
 | `powershell.exe`, `cmd.exe` | on WSL, Windows notifications, the Outlook calendar and opening the console in the browser | [windows.md](verification/windows.md) |
+| `google-chrome`, `chromium` or a fetched Chrome | the headless browser workers open pages in, which `edi health` starts once to see that it works ([workers-browser](decisions/workers-browser.md)) | - |
 
 The JIRA tracker is reached over its REST API, not through a program ([jira.md](verification/jira.md)).
 The assumptions the rewrite was built on, and how each was verified, are in [assumptions.md](verification/assumptions.md).

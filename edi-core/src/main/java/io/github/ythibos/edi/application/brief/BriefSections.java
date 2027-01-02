@@ -3,11 +3,13 @@ package io.github.ythibos.edi.application.brief;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Optional;
 import java.util.stream.Collectors;
 
 import io.github.ythibos.edi.domain.delivery.AdditionsStatement;
 import io.github.ythibos.edi.domain.delivery.AsksOfTheCaptain;
 import io.github.ythibos.edi.domain.delivery.DeliveryNote;
+import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ReleaseLabels;
 import io.github.ythibos.edi.domain.delivery.StepAfterLanding;
 import io.github.ythibos.edi.domain.delivery.StepKind;
@@ -253,7 +255,7 @@ final class BriefSections {
                 + " and EDI then pushes that head and opens the merge request as a draft, with a title and description it composes from the task's record"
                 + " and your delivery note.\n"
                 + "Never push the branch or open, edit or mark the merge request yourself: EDI publishes only a head it validated,"
-                + " and marks the request ready for review once " + whenEdiMarksItReady(facts) + ".\n" + releaseLabelOf(facts)
+                + " and marks the request ready for review once " + whenEdiMarksItReady(facts) + ".\n" + releaseLabelOf(facts) + screenshotsOf(facts)
                 + "Each finding that needs you arrives as one inbox message that says how to answer it: fix a fix finding with a commit on top and answer"
                 + " it with `edi validation answer <stage> --fixed <numbers>`, or dismiss one you judge wrong with `--dismiss <numbers> --why \"<reason>\"`;"
                 + " raise an ask-captain finding with `edi status needs-decision --key <its key>` and stop; then run `edi validate` again.\n"
@@ -282,6 +284,23 @@ final class BriefSections {
     private static String choosingAmong(ReleaseLabels labels) {
         return "The project releases by label, so the request carries one of " + labels.inWords() + ": name the one this change needs on a line `"
                 + ReleaseLabels.LINE_IN_THE_NOTE + " <label>` of its own in your delivery note, or EDI sets " + labels.byDefault() + ".\n";
+    }
+
+    private static String screenshotsOf(BriefFacts facts) {
+        return Optional.ofNullable(facts.project().forge()).map(forge -> showingTheChangeOn(forge.kind())).orElse("");
+    }
+
+    private static String showingTheChangeOn(ForgeKind forge) {
+        return "When a person can see the change, such as a page or a message, look at it in the headless browser `EDI_BROWSER` names, with invented data only,"
+                + " and once EDI has published the request put screenshots of it there as a comment, with `" + commentingWithAPictureOn(forge) + "`;"
+                + " where no browser starts, say in the delivery note what was not looked at.\n";
+    }
+
+    private static String commentingWithAPictureOn(ForgeKind forge) {
+        return switch (forge) {
+            case GITHUB -> "gh pr comment <url> --attach <file>";
+            case GITLAB -> "glab mr note create <number> --resolvable=false --attach <file> < /dev/null";
+        };
     }
 
     private static String shipDone(BriefFacts facts) {
