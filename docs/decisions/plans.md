@@ -38,6 +38,7 @@ Dispatch stays serialised in `DispatchTask`, so the round and the primary never 
 A plan dispatches itself only when its go cites a stored word of the captain (`PlanGo`, `CaptainsGo`), checked in code each round: a decision written as its number, such as D44, raised on a task keyed by the plan's umbrella key and answered by the captain with an option that authorises promote, or a message the captain typed, cited with `"message": <n>` when the plan is entered and stored with its session (`V36__a_plan_cites_its_go.sql`).
 A plan whose go cites neither dispatches nothing, and the primary is woken once with why; that go covers every slice, so the core asks no word of the captain per slice.
 Each slice the round dispatches records `SliceDispatched` and wakes the primary once, telling it which worker took the slice up, or that its research goes first, so it dispatches nothing for it.
+A slice whose item was not read for what it leaves open is refused like any ship from an item ([research-first](research-first.md)).
 A slice the round cannot dispatch records `SliceNotDispatched` with the refusal and wakes the primary; the round tries again each time, gives the slice's place to the next eligible slice meanwhile, and wakes the primary again only when the reason changes or after the core restarts.
 The effort ceiling stays high for every slice unless the plan names an effort above it and the captain's word is recorded on the plan with `edi captain said --plan <plan> --for effort-above-high`, a word that lasts as long as the plan does, across primary sessions, as its go does: then `DispatchTask` dispatches each slice, by hand or in the round, on the model its dispatch rules choose, at the plan's effort, as the captain's override with the reason "the effort word for the plan", and the dispatch keeps it for the slice's relaunches ([captains-word](captains-word.md)).
 The word names an effort and no model, so the dispatch records that no model was named, and an urgent slice runs on the model for urgent work at the plan's effort, also when its item became urgent after its first dispatch ([dispatch-routing](dispatch-routing.md)).
@@ -49,7 +50,8 @@ The order of a plan's work is stored once, beside the tasks it orders, so nobody
 A slice can wait for a merge rather than a cleanup, which lets the next slice start as soon as the work it builds on is in the base branch.
 One list of waits, read the same way by dispatch, the backlog and the reports, means a wait cannot be honoured in one place and ignored in another.
 Entering the whole plan in one call and one transaction leaves either every slice queued with its wait or nothing at all.
-The captain chose Q9 A: the core dispatches the next slice once its wait is met and the plan has room, so a plan costs one go instead of one captain prompt and one primary turn per slice, and its order no longer depends on the primary remembering it.
+The captain chose Q9 A: the core dispatches the next slice once its wait is met and the plan has room, so a plan costs one go instead of a go per slice, and its order no longer depends on the primary remembering it.
+Reading the item of a slice stays the primary's, since the go settles the plan and not what each item leaves open, and the readings can be done together when the plan is entered.
 
 ## Alternatives rejected
 
@@ -66,7 +68,8 @@ The captain chose Q9 A: the core dispatches the next slice once its wait is met 
 
 - Good: `edi plan show` answers what can start next without reading notes or the forge.
 - Good: the primary's by-hand plan habits, queueing the next step before a merge and reading the forge for merge order, expire with this work.
-- Good: a plan dispatches itself, so the captain's go on it is the last prompt it needs, and the primary only hears of each slice as it starts.
+- Good: a plan dispatches itself once the items of its slices are read, so after the captain's go the only prompts left are the questions those items leave open, and the primary hears of each slice as it starts.
+- Bad: a slice from an item waits for the primary to read it, and for a round of at most five questions where it leaves something open.
 - Bad: a slice whose dispatch is refused keeps being tried each round until its cause is put right or the slice is held.
 - Bad: a plan entered with a go that cites no stored word of the captain never dispatches itself, and as a plan cannot yet be changed, its slices are dispatched by hand or the plan is entered again.
 - Bad: a slice's wait and a task's blockers are stored in two tables and joined when they are read.
@@ -87,3 +90,4 @@ When a slice needs to wait for more than one earlier slice, or a plan needs to c
 - 21/12/2026: a plan's slices gather into one ticket under the plan's key, built once in the domain and holding the ships that joined its keys in its current round, so their steps after the merge show as one box (EDI-397).
 - 22/12/2026: a plan underway shows under At work only while a slice of it runs, and under Standing still otherwise (EDI-276).
 - 02/01/2027: the lift records that it names no model, so a lifted slice whose item is urgent runs on the model for urgent work and is not taken for a captain's choice of model (EDI-546).
+- 02/01/2027: a slice from an item is refused until its item is read for what it leaves open, like any ship, on the captain's answer of 2 January 2027 (EDI-501).

@@ -59,6 +59,10 @@ public record BranchName(BranchKind kind, WorkKey workKey, int followUp) {
         return WORK_KEY_CAPTURE;
     }
 
+    public boolean isAFollowUpOf(BranchName earlier) {
+        return workKey.equals(earlier.workKey) && followUp > earlier.followUp;
+    }
+
     @Override
     public String toString() {
         String keyed = kind.word() + KIND_SEPARATOR + workKey;

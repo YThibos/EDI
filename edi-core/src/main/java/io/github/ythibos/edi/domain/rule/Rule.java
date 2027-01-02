@@ -68,6 +68,7 @@ public enum Rule {
     BRANCH_KIND(RuleArea.DISPATCH, "A branch is of a kind its project takes."),
     ISOLATED_COPY(RuleArea.DISPATCH, "A worker is launched only in an isolated copy of its project's clone, on its own branch."),
     AWAY_WORKER_CAP(RuleArea.DISPATCH, "While the captain is away no more workers run than when they left."),
+    ITEM_READ(RuleArea.DISPATCH, "An item is read for what it leaves open before its ship is built, and each question that raised is answered first."),
     RESEARCH_FIRST(RuleArea.DISPATCH, "Implementation after research waits for the research's written plan."),
     CRAFT_RULES(RuleArea.DISPATCH, "A project that follows the craft rules gets them in every brief."),
     BRIEF_LENGTH(RuleArea.DISPATCH, "A brief stays within its line budget."),

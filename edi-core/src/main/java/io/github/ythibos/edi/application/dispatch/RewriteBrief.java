@@ -51,7 +51,7 @@ public class RewriteBrief {
     public void afterANoteOn(TaskId task) {
         if (writtenBriefs.isWrittenFor(task)) {
             readItsPriorityUnlessRead(task);
-            transaction.execute(_ -> briefedFactsOf(task)).ifPresent(writtenBriefs::written);
+            transaction.execute(_ -> briefedFactsOf(task)).map(briefFacts::withTheCriteriaOfItsItem).ifPresent(writtenBriefs::written);
         }
     }
 

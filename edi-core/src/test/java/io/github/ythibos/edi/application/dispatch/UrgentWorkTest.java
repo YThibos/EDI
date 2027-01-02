@@ -66,7 +66,7 @@ class UrgentWorkTest {
     @BeforeEach
     void prepareASmallDefect() throws IOException {
         home = WorkerFixtures.homeWithProjects(directory);
-        home.storing(List.of(WorkerFixtures.sizedShip("fit-lamp", "EDI", "EDI-3", TaskSize.S)));
+        home.storingWithTheirItemsRead(List.of(WorkerFixtures.sizedShip("fit-lamp", "EDI", "EDI-3", TaskSize.S)));
     }
 
     @Test
@@ -102,6 +102,16 @@ class UrgentWorkTest {
 
         assertThat(home.runtime().launches()).isEmpty();
         assertThat(home.dispatches().of(LAMP)).isEmpty();
+    }
+
+    @Test
+    void asksForTheReadingOfTheItemBeforeTheCaptainsWordForASmallerModel() {
+        home.storing(List.of(WorkerFixtures.sizedShip("fit-horn", "EDI", "EDI-4", TaskSize.S)));
+        home.forge().holdsTheIssue(new RegisteredForge(new ForgeRepository(ForgeKind.GITHUB, "github.com", "example-owner/EDI"), "example-owner"),
+                new OpenIssue("EDI-4 Fit the horn", List.of("priority-1-urgent")));
+
+        assertThatThrownBy(() -> home.dispatchTask().dispatch(TaskReference.parse("fit-horn"), bugfix(ON_SONNET), CallingSession.UNNAMED, Actor.PRIMARY))
+                .isInstanceOfSatisfying(Refusal.class, refused -> assertThat(refused.rule()).isEqualTo(Rule.ITEM_READ));
     }
 
     @Test
@@ -153,7 +163,7 @@ class UrgentWorkTest {
 
     @Test
     void keepsNoOverrideARefusedRecoveryAskedFor() {
-        home.storing(List.of(WorkerFixtures.sizedShip("fit-horn", "EDI", "EDI-4", TaskSize.S)));
+        home.storingWithTheirItemsRead(List.of(WorkerFixtures.sizedShip("fit-horn", "EDI", "EDI-4", TaskSize.S)));
         dispatched(null, CallingSession.UNNAMED);
         home.dispatchTask().dispatch(TaskReference.parse("fit-horn"), bugfix(null), CallingSession.UNNAMED, Actor.PRIMARY);
         labelled("priority-1-urgent");
@@ -210,7 +220,7 @@ class UrgentWorkTest {
 
     @Test
     void launchesWhatRunsOnTheModelForUrgentWorkOrBuildsNothingWhileThePriorityCannotBeRead() {
-        home.storing(List.of(WorkerFixtures.sizedShip("fit-horn", "EDI", "EDI-4", TaskSize.M), WorkerFixtures.queuedShip("tell-tale", "EDI", "EDI-5")));
+        home.storingWithTheirItemsRead(List.of(WorkerFixtures.sizedShip("fit-horn", "EDI", "EDI-4", TaskSize.M), WorkerFixtures.queuedShip("tell-tale", "EDI", "EDI-5")));
         home.forge().answersNoIssues();
 
         home.dispatchTask().dispatch(TaskReference.parse("fit-horn"), bugfix(null), CallingSession.UNNAMED, Actor.PRIMARY);
@@ -259,7 +269,7 @@ class UrgentWorkTest {
     }
 
     private void recoveredFromAnOutage(RouteChange change) {
-        home.storing(List.of(WorkerFixtures.sizedShip("fit-horn", "EDI", "EDI-4", TaskSize.S)));
+        home.storingWithTheirItemsRead(List.of(WorkerFixtures.sizedShip("fit-horn", "EDI", "EDI-4", TaskSize.S)));
         home.dispatchTask().dispatch(TaskReference.parse("fit-horn"), bugfix(null), CallingSession.UNNAMED, Actor.PRIMARY);
         home.runtime().restartTheServer();
         home.judgeWorkers().judge();
@@ -287,7 +297,7 @@ class UrgentWorkTest {
     }
 
     private void captainSays(CallingSession session, String words, CaptainWordAct act) {
-        home.primaryHooks().promptSubmitted(session.id(), PromptId.UNNAMED, words, null);
+        home.primaryHooks().promptSubmitted(session.id(), null, PromptId.UNNAMED, words, null);
         int typed = home.captainMessages().sentIn(session.id()).messages().getLast().number();
         home.captainsWord().record(session, new Citation.WholeMessage(typed), new TaskReference.ById(LAMP), null, act, Actor.PRIMARY);
     }

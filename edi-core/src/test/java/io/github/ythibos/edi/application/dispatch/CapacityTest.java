@@ -78,7 +78,7 @@ class CapacityTest {
                     base: main
                     capacity: 1
                 """);
-        home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), WorkerFixtures.queuedShip("fit-horn", "harness", "HRN-4"),
+        home.storingWithTheirItemsRead(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3"), WorkerFixtures.queuedShip("fit-horn", "harness", "HRN-4"),
                 WorkerFixtures.queuedShip("map-caves", "EDI", "EDI-7"), WorkerFixtures.queuedShip("map-tunnels", "EDI", "EDI-8")));
         DispatchOutcome lamp = dispatch(home, "fit-lamp");
         dispatch(home, "fit-horn");

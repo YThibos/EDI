@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
@@ -162,6 +163,25 @@ class DispatchEligibleSlicesTest {
     }
 
     @Test
+    void tellsThePrimaryTheCommandWhenTheItemOfASliceIsNotReadAndDispatchesItOnceItIs() throws IOException {
+        TestHome home = WorkerFixtures.homeWithProjects(directory);
+        String item = "| Field | Value |\n|---|---|\n| Size | M |\n";
+        home.addPlan().add(new PlanDraft(new PlanHeading(WorkKey.parse("HRN-40"), "Light the harbour", new ProjectName("harness"),
+                "docs/research/HRN-40-plan.md", promoteChosen(home), 1, null), List.of(
+                        new SliceDraft(1, "Fit the lamp", CategoryId.IMPLEMENTATION, WorkKey.parse("HRN-41"), item, NONE))), Actor.PRIMARY);
+        DispatchEligibleSlices eligibleSlices = home.dispatchEligibleSlices();
+
+        List<SliceDispatched> beforeTheReading = eligibleSlices.dispatchWhereThePlansHaveRoom();
+        home.itemReadOf(FIT_LAMP);
+        List<SliceDispatched> afterIt = eligibleSlices.dispatchWhereThePlansHaveRoom();
+
+        assertThat(beforeTheReading).isEmpty();
+        assertThat(wakesOf(home, WakeKind.SLICE_NOT_DISPATCHED)).singleElement().extracting(Wake::detail).asString()
+                .contains("edi task questions fit-the-lamp --none");
+        assertThat(afterIt).extracting(SliceDispatched::task).containsExactly(FIT_LAMP);
+    }
+
+    @Test
     void triesASliceWhoseLaunchFailedAgainTheNextRoundWithinACapacityOfOne() throws IOException {
         TestHome home = WorkerFixtures.homeWithProjects(directory);
         SliceWait afterTheLamp = new SliceWait.After(1, AwaitedStage.MERGED);
@@ -233,7 +253,7 @@ class DispatchEligibleSlicesTest {
         TestHome home = WorkerFixtures.homeWithProjects(directory);
         UUID session = UUID.randomUUID();
         home.primaryHooks().sessionStarted(session, null, SessionSource.LAUNCH);
-        home.primaryHooks().promptSubmitted(session, PromptId.UNNAMED, "Ship the harbour plan, every slice of it.", null);
+        home.primaryHooks().promptSubmitted(session, null, PromptId.UNNAMED, "Ship the harbour plan, every slice of it.", null);
         home.addPlan().add(threeSlices(2, PlanGo.named("the captain's go in chat"), NONE, NONE, CategoryId.IMPLEMENTATION), new Citation.WholeMessage(1),
                 new CallingSession(session), Actor.PRIMARY);
 
@@ -267,7 +287,7 @@ class DispatchEligibleSlicesTest {
         TestHome home = WorkerFixtures.homeWithProjects(directory);
         home.addPlan().add(threeSlicesAt(EffortLevel.XHIGH, 2, promoteChosen(home), NONE, NONE, CategoryId.IMPLEMENTATION), Actor.PRIMARY);
         CallingSession heard = captainSaysForThePlan(home, "The harbour plan runs at xhigh.");
-        home.primaryHooks().sessionEnded(heard.id());
+        home.primaryHooks().sessionEnded(heard.id(), null);
         startsAPrimarySession(home);
 
         List<SliceDispatched> dispatched = home.dispatchEligibleSlices().dispatchWhereThePlansHaveRoom();
@@ -389,6 +409,23 @@ class DispatchEligibleSlicesTest {
         assertThat(home.workers().latestOf(FIT_LAMP).orElseThrow().route()).isEqualTo(SONNET_HIGH);
     }
 
+    @Test
+    void asksASliceForTheCriteriaOfItsOwnIssueAndNeverForThoseOfThePlansUmbrella() throws IOException {
+        TestHome home = WorkerFixtures.homeWithProjects(directory);
+        home.forge().holdsTheIssueKeyed(WorkKey.parse("HRN-40"), "## Acceptance criteria\n\n1. The whole harbour is lit.\n");
+        home.forge().holdsTheIssueKeyed(WorkKey.parse("HRN-41"), "## Acceptance criteria\n\n1. It lights.\n2. It dims.\n");
+        PlanHeading heading = new PlanHeading(WorkKey.parse("HRN-40"), "Light the harbour", new ProjectName("harness"), "docs/research/HRN-40-plan.md",
+                promoteChosen(home), 2, null);
+        home.addPlan().add(new PlanDraft(heading, List.of(
+                new SliceDraft(1, "Fit the lamp", CategoryId.IMPLEMENTATION, WorkKey.parse("HRN-41"), "", NONE),
+                new SliceDraft(2, "Paint the lamp", CategoryId.IMPLEMENTATION, WorkKey.parse("HRN-40"), "", NONE))), Actor.PRIMARY);
+
+        home.dispatchEligibleSlices().dispatchWhereThePlansHaveRoom();
+
+        assertThat(Files.readString(home.workersRoot().taskDirectory(FIT_LAMP).resolve("brief.md"))).contains("numbers its acceptance criteria 1 to 2");
+        assertThat(Files.readString(home.workersRoot().taskDirectory(PAINT_LAMP).resolve("brief.md"))).doesNotContain("numbers its acceptance criteria");
+    }
+
     private static PlanDraft threeSlices(int capacity, PlanGo go, SliceWait paintWaits, SliceWait gateWaits, CategoryId paintCategory) {
         return threeSlicesAt(null, capacity, go, paintWaits, gateWaits, paintCategory);
     }
@@ -409,7 +446,7 @@ class DispatchEligibleSlicesTest {
 
     private static CallingSession captainSaysForThePlan(TestHome home, String words) {
         CallingSession session = startsAPrimarySession(home);
-        home.primaryHooks().promptSubmitted(session.id(), PromptId.UNNAMED, words, null);
+        home.primaryHooks().promptSubmitted(session.id(), null, PromptId.UNNAMED, words, null);
         int typed = home.captainMessages().sentIn(session.id()).messages().getLast().number();
         home.captainsWord().record(session, new Citation.WholeMessage(typed), null, WorkKey.parse("HRN-40"), CaptainWordAct.EFFORT_ABOVE_HIGH, Actor.PRIMARY);
         return session;

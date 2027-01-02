@@ -89,7 +89,7 @@ class CaptainsExampleNoteTest {
     }
 
     private Optional<String> noteOnTheCaptainsMessage(String message) {
-        home.primaryHooks().promptSubmitted(SESSION, PromptId.UNNAMED, message, null);
+        home.primaryHooks().promptSubmitted(SESSION, null, PromptId.UNNAMED, message, null);
         return note.lineFor(SESSION, message);
     }
 }

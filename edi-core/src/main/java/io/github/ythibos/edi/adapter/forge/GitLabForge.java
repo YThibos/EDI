@@ -27,6 +27,7 @@ import io.github.ythibos.edi.domain.delivery.MergeRequestView;
 import io.github.ythibos.edi.domain.delivery.Mergeability;
 import io.github.ythibos.edi.domain.delivery.OpenIssue;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.publish.RequestText;
 import io.github.ythibos.edi.domain.rule.Rule;
 import tools.jackson.databind.JsonNode;
@@ -69,6 +70,11 @@ public class GitLabForge implements Forge {
     @Override
     public List<OpenIssue> openIssues(RegisteredForge forge) {
         return List.of();
+    }
+
+    @Override
+    public Optional<String> bodyOfTheIssueKeyed(RegisteredForge forge, WorkKey key) {
+        return Optional.empty();
     }
 
     @Override

@@ -156,7 +156,7 @@ public class LaunchWorker {
     }
 
     public String briefFor(Dispatch dispatch) {
-        BriefFacts facts = dispatchedBriefFactsOf(dispatch);
+        BriefFacts facts = briefFacts.withTheCriteriaOfItsItem(dispatchedBriefFactsOf(dispatch));
         briefs.requireWithinItsLength(facts);
         return briefs.briefFor(facts);
     }
@@ -307,11 +307,15 @@ public class LaunchWorker {
 
     private String firstPromptFor(Incarnation incarnation, String because) {
         return switch (incarnation.kind()) {
-            case DISPATCH -> briefPrompt(writtenBriefs.written(incarnation.brief()));
+            case DISPATCH -> briefPrompt(writtenBriefOf(incarnation.brief()));
             case RESUME -> resumeNotes.noteFor(incarnation.earlier(), incarnation.brief().copy(), because);
             case FRESH -> handoverPrompt(writtenHandover(incarnation.brief(), incarnation.earlier(), because), because);
             case REVIEW, END_TO_END -> throw new IllegalArgumentException("A worker is never launched to judge a validation; a reviewer is.");
         };
+    }
+
+    private Path writtenBriefOf(BriefFacts facts) {
+        return writtenBriefs.written(briefFacts.withTheCriteriaOfItsItem(facts));
     }
 
     private static String briefPrompt(Path brief) {
@@ -319,7 +323,7 @@ public class LaunchWorker {
     }
 
     private Path writtenHandover(BriefFacts facts, Worker earlier, String because) {
-        Path brief = writtenBriefs.written(facts);
+        Path brief = writtenBriefOf(facts);
         return written(facts.taskDirectory().resolve(HANDOVER_FILE), handovers.handoverFor(facts, earlier, brief, because));
     }
 

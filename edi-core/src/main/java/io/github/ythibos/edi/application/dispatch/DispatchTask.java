@@ -32,6 +32,7 @@ import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.dispatch.DispatchCategory;
 import io.github.ythibos.edi.domain.dispatch.DispatchRules;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
+import io.github.ythibos.edi.domain.dispatch.ItemReading;
 import io.github.ythibos.edi.domain.dispatch.ResearchFirst;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.event.Actor;
@@ -93,7 +94,9 @@ public class DispatchTask {
     }
 
     public synchronized DispatchOutcome dispatch(TaskReference reference, DispatchRequest request, CallingSession calling, Actor actor) {
-        return carriedOut(authorisedDispatching(reference, request, calling), actor);
+        Dispatching dispatching = authorisedDispatching(reference, request, calling);
+        requireItsItemReadAtItsFirstDispatch(dispatching);
+        return carriedOut(dispatching, actor);
     }
 
     public String previewBrief(TaskReference reference, DispatchRequest request, CallingSession calling) {
@@ -125,6 +128,16 @@ public class DispatchTask {
 
     private void requireTheCaptainsWordForTheEffortOfItsPlan(Dispatching dispatching) {
         dispatching.liftingPlan().ifPresent(plan -> captainsWord.requireSaidForActOnPlan(plan, CaptainWordAct.EFFORT_ABOVE_HIGH));
+    }
+
+    private void requireItsItemReadAtItsFirstDispatch(Dispatching dispatching) {
+        Task task = dispatching.task();
+        if (ItemReading.isOwedBefore(dispatching.dispatch().category(), task.intake())
+                && transaction.execute(_ -> dispatches.of(task.id()).isEmpty() && !events.holdsAnItemReadingOf(task.id()))) {
+            throw new Refusal(Rule.ITEM_READ, task.id() + " comes from an item that no reading for open points is recorded of; read it, put at most "
+                    + ItemReading.MOST_QUESTIONS + " questions to the captain in one round, record the reading with edi task questions " + task.id()
+                    + " --none, or with --asked and the numbers of the answered decisions, and dispatch it again.");
+        }
     }
 
     private Dispatching dispatching(TaskReference reference, DispatchRequest request) {

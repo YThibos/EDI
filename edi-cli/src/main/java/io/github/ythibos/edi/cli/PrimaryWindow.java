@@ -15,13 +15,12 @@ final class PrimaryWindow {
 
     private static final String HAND_OVER_FILE = "primary-launch.handover";
 
-    private final boolean insideTmux;
+    private final TmuxSessions tmux;
     private final Path home;
     private final UpLaunch upLaunch;
 
     PrimaryWindow(Map<String, String> environment, Path home, UpLaunch upLaunch) {
-        String tmux = environment.get("TMUX");
-        this.insideTmux = tmux != null && !tmux.isBlank();
+        this.tmux = new TmuxSessions(environment);
         this.home = home;
         this.upLaunch = upLaunch;
     }
@@ -55,7 +54,7 @@ final class PrimaryWindow {
     }
 
     List<String> clientJoining(PrimaryLaunch launch) {
-        return List.of("tmux", insideTmux ? "switch-client" : "attach-session", "-t", launch.session());
+        return tmux.clientJoining(launch.session());
     }
 
     private int startSession(PrimaryLaunch launch) {

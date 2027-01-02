@@ -27,14 +27,18 @@ import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.ReviewerStore;
 import io.github.ythibos.edi.adapter.store.ValidationStore;
+import io.github.ythibos.edi.application.delivery.CriteriaOfTheItem;
+import io.github.ythibos.edi.application.fleet.DeliveryNotesQuery;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Launch;
 import io.github.ythibos.edi.application.port.WorkerRuntime.Login;
 import io.github.ythibos.edi.application.worker.WorkerContext;
+import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
 import io.github.ythibos.edi.application.worker.WorkerTokens;
 import io.github.ythibos.edi.application.worker.WorkerTokens.IssuedToken;
 import io.github.ythibos.edi.domain.OperationalText;
+import io.github.ythibos.edi.domain.delivery.AccountedCriteria;
 import io.github.ythibos.edi.domain.dispatch.Route;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.ReviewerLaunched;
@@ -69,6 +73,8 @@ public class ReviewerLaunches {
     private final WorkerRuntime runtime;
     private final Git git;
     private final ReviewScopes reviewScopes;
+    private final CriteriaOfTheItem criteria;
+    private final DeliveryNotesQuery notes;
     private final EdiHome home;
     private final WorkersRoot workersRoot;
     private final MachineBoot boot;
@@ -79,7 +85,7 @@ public class ReviewerLaunches {
 
     public ReviewerLaunches(ValidationStore validations, ReviewerStore reviewers, ReviewQueue queue, WorkerContext context, PinnedWorktrees worktrees,
             EndReview endReview, MachineProfile machine, DispatchRulesFile rulesFile, WorkerTokens tokens, WorkerRuntime runtime, Git git,
-            ReviewScopes reviewScopes, EdiHome home, WorkersRoot workersRoot, MachineBoot boot, EventLog events, Clock clock, TransactionTemplate transaction) {
+            ReviewScopes reviewScopes, CriteriaOfTheItem criteria, DeliveryNotesQuery notes, EdiHome home, WorkersRoot workersRoot, MachineBoot boot, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.validations = validations;
         this.reviewers = reviewers;
         this.queue = queue;
@@ -92,6 +98,8 @@ public class ReviewerLaunches {
         this.runtime = runtime;
         this.git = git;
         this.reviewScopes = reviewScopes;
+        this.criteria = criteria;
+        this.notes = notes;
         this.home = home;
         this.workersRoot = workersRoot;
         this.boot = boot;
@@ -162,7 +170,14 @@ public class ReviewerLaunches {
     }
 
     private String reviewBrief(Validation validation, Path worktree, ReviewRules rules) {
-        return new ReviewBrief(validation, reviewScopes.pathsIn(worktree, validation), rules, answersToJudgeBefore(validation)).text();
+        return new ReviewBrief(validation, reviewScopes.pathsIn(worktree, validation), rules, answersToJudgeBefore(validation),
+                accountedCriteriaOf(validation)).text();
+    }
+
+    private AccountedCriteria accountedCriteriaOf(Validation validation) {
+        Workplace workplace = transaction.execute(_ -> context.of(validation.task()));
+        return new AccountedCriteria(criteria.builtByOrNoneWhileUnread(workplace.task(), workplace.project(), workplace.dispatch()),
+                notes.noteOf(validation.task()).criteriaAccount());
     }
 
     private String endToEndBrief(Validation validation, Path clone) {

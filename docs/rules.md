@@ -66,6 +66,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `dispatch.branch-kind` | `TaskBranches` | A branch is of a kind its project takes. |
 | `dispatch.isolated-copy` | `CopiesOutsideTheHome`, `IsolatedCopies`, `TaskDirectories`, `WorkersCopies`, `WorkersRoot` | A worker is launched only in an isolated copy of its project's clone, on its own branch. |
 | `dispatch.away-worker-cap` | `AwayLimit` | While the captain is away no more workers run than when they left. |
+| `dispatch.item-read` | `DispatchTask`, `ItemReading`, `Task` | An item is read for what it leaves open before its ship is built, and each question that raised is answered first. |
 | `dispatch.research-first` | `ResearchBeforeImplementation` | Implementation after research waits for the research's written plan. |
 | `dispatch.craft-rules` | `GatherBriefFacts` | A project that follows the craft rules gets them in every brief. |
 | `dispatch.brief-length` | `BriefLength` | A brief stays within its line budget. |

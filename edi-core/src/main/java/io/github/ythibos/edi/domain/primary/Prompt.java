@@ -30,6 +30,10 @@ public record Prompt(String text, RecordedSource recorded) {
         return recorded == RecordedSource.NOT_YET_WRITTEN && origin() == PromptOrigin.UNKNOWN_SOURCE;
     }
 
+    public boolean mayBeTheCaptains() {
+        return isTypedByTheCaptain() || awaitsItsSource();
+    }
+
     public PromptOrigin origin() {
         return originByShape(text.strip()).orElseGet(this::originRecorded);
     }
