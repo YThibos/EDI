@@ -111,6 +111,7 @@ import io.github.ythibos.edi.application.decision.RaiseDecision;
 import io.github.ythibos.edi.application.decision.UndeliveredAnswersQuery;
 import io.github.ythibos.edi.application.delivery.AnswerAnAsk;
 import io.github.ythibos.edi.application.delivery.BaseMoves;
+import io.github.ythibos.edi.application.delivery.BaseOnTheForge;
 import io.github.ythibos.edi.application.delivery.CaptainCheckouts;
 import io.github.ythibos.edi.application.delivery.CleanUpTask;
 import io.github.ythibos.edi.application.delivery.CloneRefreshes;
@@ -1028,7 +1029,12 @@ public final class TestHome {
     }
 
     public PushBranch pushBranch() {
-        return new PushBranch(workerContext(), workersCopies, projectOrigins(), publishCheck(), forges(), deliveryRecords(), git, transaction);
+        return new PushBranch(workerContext(), workersCopies, projectOrigins(), baseOnTheForge(), publishCheck(), forges(), deliveryRecords(), git,
+                transaction);
+    }
+
+    public BaseOnTheForge baseOnTheForge() {
+        return new BaseOnTheForge(projectOrigins(), git);
     }
 
     public ReadTheForge readTheForge() {
@@ -1214,8 +1220,8 @@ public final class TestHome {
     }
 
     public PublishStage publishStage() {
-        return new PublishStage(validations, workerContext(), git, publishCheck(), forges(), deliveryRecords(), finishedStages(), pinnedWorktrees(),
-                transaction);
+        return new PublishStage(validations, workerContext(), git, baseOnTheForge(), publishCheck(), forges(), deliveryRecords(), finishedStages(),
+                pinnedWorktrees(), transaction);
     }
 
     public ChecksStage checksStage() {

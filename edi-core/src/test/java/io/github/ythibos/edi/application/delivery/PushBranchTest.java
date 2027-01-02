@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assumptions.assumeTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -23,7 +24,10 @@ import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.BaseBranch;
+import io.github.ythibos.edi.domain.task.Intake;
+import io.github.ythibos.edi.domain.task.Task;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.task.TaskKind;
 import io.github.ythibos.edi.testing.FixtureRepository;
@@ -125,6 +129,20 @@ class PushBranchTest {
         assertThatThrownBy(() -> home.pushBranch().pushTheBranchOf(LAMP)).isInstanceOf(Refusal.class).hasMessageContaining("lamp.txt:1");
 
         assertThat(upstream.run("branch", "--list")).doesNotContain(BRANCH.toString());
+    }
+
+    @Test
+    void judgesTheCommitsOfItsOwnBaseAgainOnceThatBaseIsGoneFromTheForge() throws IOException {
+        upstream.branch("feature/HRN-5").write("hull.txt", "oak from acme-corp.example\n").commit("HRN-5 Lay the hull").run("checkout", "--quiet", "main");
+        WorkerFixtures.dispatched(home, Task.queued(new TaskId("ring-bell"), new Intake(TaskKind.SHIP, "Ring the bell", List.of(HARNESS), WorkKey.parse("HRN-6"),
+                new BaseBranch("feature/HRN-5"), List.of(), null, null), "Ring it.", TestHome.START));
+        FixtureRepository.at(home.workersRoot().copyOf(HARNESS, new TaskId("ring-bell"))).write("bell.txt", "bronze\n").commit("HRN-6 Ring the bell");
+        home.writing("config/publish-denylist", "acme-corp.example\n");
+        upstream.run("branch", "-D", "feature/HRN-5");
+
+        assertThatThrownBy(() -> home.pushBranch().pushTheBranchOf(new TaskId("ring-bell"))).isInstanceOf(Refusal.class).hasMessageContaining("hull.txt:1");
+
+        assertThat(upstream.run("branch", "--list")).doesNotContain("feature/HRN-6");
     }
 
     @Test

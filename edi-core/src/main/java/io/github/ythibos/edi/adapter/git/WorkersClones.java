@@ -15,6 +15,7 @@ import org.springframework.stereotype.Component;
 
 import io.github.ythibos.edi.adapter.home.FileTrees;
 import io.github.ythibos.edi.adapter.process.ProgramRun;
+import io.github.ythibos.edi.domain.delivery.RemoteAddress;
 
 @Component
 public class WorkersClones {
@@ -33,6 +34,7 @@ public class WorkersClones {
 
     private static final List<String> LOGIN_SETTINGS = List.of("core.askpass", "core.sshcommand");
     private static final List<String> HTTP_LOGINS = List.of(".extraheader", ".cookiefile", ".sslcert", ".sslkey");
+    private static final List<String> SECRET_NAMES = List.of("token", "password");
 
     private final Git git;
 
@@ -58,7 +60,7 @@ public class WorkersClones {
 
     public void readTheForgeThroughTheCore(Path objects, WorkersCopy copy, String publishedAt) {
         git.setIn(copy.configuration(), "remote.origin.url", objects.toString());
-        git.setIn(copy.configuration(), "remote.origin.pushurl", publishedAt);
+        git.setIn(copy.configuration(), "remote.origin.pushurl", RemoteAddress.withoutLogin(publishedAt));
         forgetEveryLoginIn(copy.configuration());
     }
 
@@ -166,7 +168,8 @@ public class WorkersClones {
 
         boolean opensTheForge() {
             return name().startsWith("credential.") || LOGIN_SETTINGS.contains(name()) || name().startsWith("http.") && HTTP_LOGINS.stream().anyMatch(name()::endsWith)
-                    || name().startsWith("url.") && name().contains("@") || name().startsWith("lfs.") && value.contains("@");
+                    || name().startsWith("url.") && name().contains("@") || name().startsWith("lfs.") && value.contains("@")
+                    || SECRET_NAMES.stream().anyMatch(name()::endsWith);
         }
 
         private String name() {

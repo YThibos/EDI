@@ -79,7 +79,7 @@ public class Git {
                 .withVariables(NO_PROMPT_FOR_A_CREDENTIAL)).outputOfSuccess();
     }
 
-    public Optional<String> headPublishedAt(Path clone, String url, BranchName branch) {
+    public Optional<String> headPublishedAt(Path clone, String url, String branch) {
         String published = "\t" + BRANCHES + branch;
         return programs.run(ProgramCall.of(Program.GIT, null, clone, commandLineOf("ls-remote", "--quiet", url, BRANCHES + branch))
                 .withVariables(NO_PROMPT_FOR_A_CREDENTIAL)).outputOfSuccess().lines()

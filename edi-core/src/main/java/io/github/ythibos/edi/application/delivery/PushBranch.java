@@ -28,17 +28,19 @@ public class PushBranch {
     private final WorkerContext context;
     private final WorkersCopies copies;
     private final ProjectOrigins origins;
+    private final BaseOnTheForge baseOnTheForge;
     private final PublishCheck publishCheck;
     private final Forges forges;
     private final DeliveryRecords records;
     private final Git git;
     private final TransactionTemplate transaction;
 
-    public PushBranch(WorkerContext context, WorkersCopies copies, ProjectOrigins origins, PublishCheck publishCheck, Forges forges,
-            DeliveryRecords records, Git git, TransactionTemplate transaction) {
+    public PushBranch(WorkerContext context, WorkersCopies copies, ProjectOrigins origins, BaseOnTheForge baseOnTheForge,
+            PublishCheck publishCheck, Forges forges, DeliveryRecords records, Git git, TransactionTemplate transaction) {
         this.context = context;
         this.copies = copies;
         this.origins = origins;
+        this.baseOnTheForge = baseOnTheForge;
         this.publishCheck = publishCheck;
         this.forges = forges;
         this.records = records;
@@ -50,7 +52,6 @@ public class PushBranch {
         Workplace workplace = transaction.execute(_ -> context.of(task));
         RegisteredForge forge = requireAShipDeliveredForReview(workplace);
         String head = fetchedHeadOfTheBranch(workplace.copy());
-        origins.fetch(workplace.project());
         requireACleanPush(workplace, head);
         forges.serving(forge).requireTheBoundAccount(forge);
         records.requireNoLandingYet(workplace);
@@ -77,12 +78,12 @@ public class PushBranch {
         Path clone = workplace.project().projectClone();
         String forge = git.pushUrlOf(clone, ORIGIN);
         BranchName branch = workplace.dispatch().branch();
-        publishCheck.requireACleanPush(clone, new RevisionRange(workplace.baseRef() + ".." + head, stillOnTheForge(clone, forge, branch)), forge,
-                branch.toString());
+        String base = baseOnTheForge.fetchedFor(workplace.project(), workplace.base());
+        publishCheck.requireACleanPush(clone, new RevisionRange(base + ".." + head, stillOnTheForge(clone, forge, branch)), forge, branch.toString());
     }
 
     private List<String> stillOnTheForge(Path clone, String forge, BranchName branch) {
-        return git.headPublishedAt(clone, forge, branch).filter(published -> git.hasRef(clone, published)).stream().toList();
+        return git.headPublishedAt(clone, forge, branch.toString()).filter(published -> git.hasRef(clone, published)).stream().toList();
     }
 
     public record PushedBranch(BranchName branch, String head, ForgeRepository repository) {

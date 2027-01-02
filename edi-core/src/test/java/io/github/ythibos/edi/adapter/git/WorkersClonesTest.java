@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import io.github.ythibos.edi.adapter.process.ExternalPrograms;
@@ -91,7 +92,7 @@ class WorkersClonesTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"core.askPass", "core.sshCommand", "http.cookieFile", "http.https://forge.example.org.cookieFile", "http.sslCert",
-        "http.https://forge.example.org.sslKey", "lfs.url"})
+        "http.https://forge.example.org.sslKey", "lfs.url", "hub.oauthtoken", "gitlab.token"})
     void leavesEveryOtherSettingGitLogsInThroughOutOfACopy(String setting) throws IOException {
         clone.configure(setting, "https://someone:secret@forge.example.org/").configure("user.signingKey", "kept");
 
@@ -104,6 +105,23 @@ class WorkersClonesTest {
         clones.readTheForgeThroughTheCore(objects, copy, FORGE);
 
         assertThat(made.run("config", "--local", "--list")).doesNotContain("secret").contains("user.signingkey=kept");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "https://someone:secret@forge.example.org/team/harness.git, https://forge.example.org/team/harness.git",
+        "https://secret@forge.example.org:8443/team/harness.git, https://forge.example.org:8443/team/harness.git",
+        "https://forge.example.org/team/harness.git, https://forge.example.org/team/harness.git",
+        "ssh://git@forge.example.org/team/harness.git, ssh://git@forge.example.org/team/harness.git",
+        "git@forge.example.org:team/harness.git, git@forge.example.org:team/harness.git"})
+    void keepsALoginInTheForgesAddressOutOfACopy(String published, String named) throws IOException {
+        clones.cloneFrom(objects, copy, "origin/main");
+
+        clones.readTheForgeThroughTheCore(objects, copy, published);
+
+        FixtureRepository made = FixtureRepository.at(copy.directory());
+        assertThat(made.run("config", "--local", "remote.origin.pushurl").strip()).isEqualTo(named);
+        assertThat(made.run("config", "--local", "--list")).doesNotContain("secret");
     }
 
     @Test

@@ -304,6 +304,25 @@ class PublishStageTest {
     }
 
     @Test
+    void publishesNothingOfABaseThatIsGoneFromTheForgeUnjudged() throws IOException {
+        FixtureRepository upstream = FixtureRepository.at(directory.resolve("upstream/harness"));
+        upstream.branch("feature/HRN-5").write("hull.txt", "oak from acme-corp.example\n").commit("HRN-5 Lay the hull").run("checkout", "--quiet", "main");
+        Worker stacked = WorkerFixtures.dispatched(home, Task.queued(new TaskId("ring-bell"), new Intake(TaskKind.SHIP, "Ring the bell", List.of(HARNESS),
+                WorkKey.parse("HRN-6"), new BaseBranch("feature/HRN-5"), List.of(), null, null), "Ring it.", TestHome.START));
+        FixtureRepository.at(home.workersRoot().copyOf(HARNESS, stacked.id().task())).write("bell.txt", "bronze\n").commit("HRN-6 Ring the bell");
+        Validation validation = home.startValidation().validateTheCopyOf(stacked.id().task(), Actor.worker(stacked.id()));
+        home.verifyTheQueuedValidations();
+        reviewedWithoutFindings();
+        home.writing("config/publish-denylist", "acme-corp.example\n");
+        upstream.run("branch", "-D", "feature/HRN-5");
+
+        home.publishStage().publishTheValidatedHeads();
+
+        assertThat(home.validations().get(validation.id()).publish().state()).isEqualTo(StageState.FAILED);
+        assertThat(upstreamBranches()).containsExactly("main");
+    }
+
+    @Test
     void givesTheDoneThePublishedHeadAsItsDeliveredHead() throws IOException {
         String published = committed("lamp.txt", "brass\n", "HRN-3 Fit the lamp");
         validatedAndReviewed();

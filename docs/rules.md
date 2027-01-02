@@ -94,7 +94,7 @@ A refusal cannot be written without its rule, because `Refusal` takes one, and a
 | `delivery.step-evidence` | `CheckSteps`, `CheckVerdict`, `StepCheck` | A step after a merge is ticked without the captain only on the command that was run, its answer and a verdict that it passed, or on a fact the core read itself; a check of an ask for his word counts only while his do it to it stands, and once he put a step back no fact ticks it, and no check but one of an act he said do it to. |
 | `delivery.recorded` | `DeliverDraft`, `DeliveryRecords`, `FollowMerges` | Only a recorded delivery is followed. |
 | `delivery.request-followed` | `FollowMerges` | A merge is followed only in the registered repository, and only once the forge shows it merged into the base branch. |
-| `publish.outgoing-clean` | `PublishCheck`, `PublishCheckController` | Nothing outgoing carries a secret, a denied term, a personal path, a network address, a SNAPSHOT version, a commit subject over 200 characters or, for a project other than EDI, internal vocabulary. |
+| `publish.outgoing-clean` | `BaseOnTheForge`, `PublishCheck`, `PublishCheckController` | Nothing outgoing carries a secret, a denied term, a personal path, a network address, a SNAPSHOT version, a commit subject over 200 characters or, for a project other than EDI, internal vocabulary. |
 | `publish.request-text-clean` | `PublishCheck`, `RequestTextWatch` | A merge request's title and description pass the publish check, as a commit does. |
 | `publish.release-label` | `ReleaseLabels` | A delivery note names only a release label its project registers. |
 | `publish.checkable-target` | `PublicationTargets`, `ReadOutgoingWork` | The publish check runs only in a registered clone or the caller's own isolated copy. |
