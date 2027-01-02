@@ -27,6 +27,7 @@ import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.dispatch.CaptainOverride;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
+import io.github.ythibos.edi.domain.dispatch.Deferral;
 import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.dispatch.DispatchCategory;
 import io.github.ythibos.edi.domain.dispatch.DispatchRules;
@@ -189,7 +190,8 @@ public class DispatchTask {
         Route route = routes.chosenFor(task, category.id(), null).route();
         return Optional.of(route)
                 .filter(Route::namesAnEffort)
-                .map(routed -> new PlanLift(heading.key(), CaptainOverride.liftedByThePlan(heading.key(), new Route(routed.model(), effort))));
+                .map(routed -> new PlanLift(heading.key(), CaptainOverride.ofTheEffortAlone(new Route(routed.model(), effort),
+                        "the effort word for the plan " + heading.key())));
     }
 
     private static CaptainOverride captainsOverrideOf(DispatchRequest request, Optional<CaptainOverride> fromItsPlan, Optional<Dispatch> earlier,
@@ -273,7 +275,7 @@ public class DispatchTask {
     }
 
     private DispatchOutcome deferred(Dispatching dispatching, Actor actor) {
-        Dispatch deferred = dispatching.dispatch().deferred(clock.now());
+        Dispatch deferred = dispatching.dispatch().deferred(Deferral.untilAPlaceComesFree(clock.now()));
         dispatches.save(deferred);
         primaryTasks.released(deferred.task());
         ProjectRoom room = dispatching.room();

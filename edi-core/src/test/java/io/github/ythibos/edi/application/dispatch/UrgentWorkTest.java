@@ -170,6 +170,35 @@ class UrgentWorkTest {
     }
 
     @Test
+    void relaunchesATaskThatBecameUrgentAfterARecoveryNamedOnlyAnEffortOnTheModelForUrgentWorkAtThatEffort() {
+        recoveredFromAnOutageWith(new RouteChange(null, EffortLevel.MEDIUM));
+        assertThat(home.runtime().lastLaunch().route()).hasToString("claude-sonnet-5-5 at medium");
+        labelled("priority-1-urgent");
+        home.runtime().closeEveryWindow();
+
+        assertThat(home.relaunchWorker().relaunch(new TaskReference.ById(LAMP), Actor.PRIMARY).route()).hasToString("claude-opus-5-5 at medium, chosen by"
+                + " the rule for urgent work on bugfix, with the captain's answer to number 1 on the outage hold list");
+    }
+
+    @Test
+    void refusesToRelaunchATaskThatBecameUrgentAfterARecoveryNamedTheSmallerModel() {
+        recoveredFromAnOutageWith(new RouteChange(SONNET_HIGH.model(), EffortLevel.MEDIUM));
+        labelled("priority-1-urgent");
+        home.runtime().closeEveryWindow();
+
+        assertThatThrownBy(() -> home.relaunchWorker().relaunch(new TaskReference.ById(LAMP), Actor.PRIMARY)).isInstanceOf(Refusal.class)
+                .hasMessageContaining("the captain's override runs it on claude-sonnet-5-5 at medium, below claude-opus-5-5 at high");
+    }
+
+    @Test
+    void keepsTheModelTheCaptainNamedWhenARecoveryNamesOnlyAnEffort() {
+        dispatched(ON_SONNET, CallingSession.UNNAMED);
+        recoveredFromAnOutage(new RouteChange(null, EffortLevel.MEDIUM));
+
+        assertThat(home.dispatches().of(LAMP).orElseThrow().isHeldToAModelByTheCaptain()).isTrue();
+    }
+
+    @Test
     void refusesALaunchBelowTheModelForUrgentWorkWhileThePriorityCannotBeReadUntilItCan() {
         home.forge().answersNoIssues();
         assertThatThrownBy(() -> dispatched(null, CallingSession.UNNAMED)).isInstanceOf(Refusal.class).hasMessage(REFUSED_UNREAD);
@@ -222,6 +251,19 @@ class UrgentWorkTest {
 
     private DispatchOutcome dispatched(CaptainOverride captainsOverride, CallingSession session) {
         return home.dispatchTask().dispatch(new TaskReference.ById(LAMP), bugfix(captainsOverride), session, Actor.PRIMARY);
+    }
+
+    private void recoveredFromAnOutageWith(RouteChange change) {
+        dispatched(null, CallingSession.UNNAMED);
+        recoveredFromAnOutage(change);
+    }
+
+    private void recoveredFromAnOutage(RouteChange change) {
+        home.storing(List.of(WorkerFixtures.sizedShip("fit-horn", "EDI", "EDI-4", TaskSize.S)));
+        home.dispatchTask().dispatch(TaskReference.parse("fit-horn"), bugfix(null), CallingSession.UNNAMED, Actor.PRIMARY);
+        home.runtime().restartTheServer();
+        home.judgeWorkers().judge();
+        home.recoverFromOutage().answer(1, RecoveryAction.FRESH, change, Actor.PRIMARY);
     }
 
     private DispatchOutcome dispatchedAgain(CaptainOverride captainsOverride) {

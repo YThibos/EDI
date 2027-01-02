@@ -2,9 +2,7 @@ package io.github.ythibos.edi.domain.dispatch;
 
 import java.util.Objects;
 
-import io.github.ythibos.edi.domain.project.WorkKey;
-
-public record CaptainOverride(Route route, String reason, WorkKey liftedByPlan) {
+public record CaptainOverride(Route route, String reason, boolean namesAModel) {
 
     public CaptainOverride {
         Objects.requireNonNull(route, "The captain's override names the model to run on.");
@@ -15,15 +13,11 @@ public record CaptainOverride(Route route, String reason, WorkKey liftedByPlan) 
     }
 
     public CaptainOverride(Route route, String reason) {
-        this(route, reason, null);
+        this(route, reason, true);
     }
 
-    public static CaptainOverride liftedByThePlan(WorkKey plan, Route route) {
-        return new CaptainOverride(route, "the effort word for the plan " + plan, plan);
-    }
-
-    public boolean namesOnlyAnEffort() {
-        return liftedByPlan != null;
+    public static CaptainOverride ofTheEffortAlone(Route route, String reason) {
+        return new CaptainOverride(route, reason, false);
     }
 
     public ChosenRoute chosen() {

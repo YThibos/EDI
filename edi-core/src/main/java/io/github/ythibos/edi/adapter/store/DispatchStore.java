@@ -14,6 +14,7 @@ import org.springframework.stereotype.Component;
 import io.github.ythibos.edi.domain.branch.BranchName;
 import io.github.ythibos.edi.domain.dispatch.CaptainOverride;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
+import io.github.ythibos.edi.domain.dispatch.Deferral;
 import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
 import io.github.ythibos.edi.domain.dispatch.ModelId;
@@ -28,7 +29,7 @@ public class DispatchStore {
 
     private static final String SELECT_DISPATCHES = """
             select task_id, category, branch, spec, expected_change, override_model, override_effort, override_reason,
-                   override_plan, requested_at, deferred_at
+                   override_names_a_model, requested_at, deferred_at, deferred_launch_reason
             from dispatch
             """;
 
@@ -41,14 +42,16 @@ public class DispatchStore {
     public void save(Dispatch dispatch) {
         store.sql("""
                         insert into dispatch (task_id, category, branch, spec, expected_change, override_model, override_effort,
-                                              override_reason, override_plan, requested_at, deferred_at)
-                        values (:task, :category, :branch, :spec, :expected, :model, :effort, :reason, :plan, :requested, :deferred)
+                                              override_reason, override_names_a_model, requested_at, deferred_at,
+                                              deferred_launch_reason)
+                        values (:task, :category, :branch, :spec, :expected, :model, :effort, :reason, :namesAModel, :requested, :deferred, :launchReason)
                         on conflict (task_id) do update set
                             category = excluded.category, branch = excluded.branch, spec = excluded.spec,
                             expected_change = excluded.expected_change, override_model = excluded.override_model,
                             override_effort = excluded.override_effort, override_reason = excluded.override_reason,
-                            override_plan = excluded.override_plan,
-                            requested_at = excluded.requested_at, deferred_at = excluded.deferred_at""")
+                            override_names_a_model = excluded.override_names_a_model,
+                            requested_at = excluded.requested_at, deferred_at = excluded.deferred_at,
+                            deferred_launch_reason = excluded.deferred_launch_reason""")
                 .param("task", dispatch.task().value())
                 .param("category", dispatch.category().value())
                 .param("branch", dispatch.branch().toString())
@@ -57,9 +60,10 @@ public class DispatchStore {
                 .param("model", dispatch.captainsOverride() == null ? null : dispatch.captainsOverride().route().model().value())
                 .param("effort", overrideEffortOf(dispatch))
                 .param("reason", dispatch.captainsOverride() == null ? null : dispatch.captainsOverride().reason())
-                .param("plan", overridePlanOf(dispatch))
+                .param("namesAModel", dispatch.captainsOverride() == null || dispatch.captainsOverride().namesAModel() ? 1 : 0)
                 .param("requested", Columns.text(dispatch.requestedAt()))
                 .param("deferred", Columns.text(dispatch.deferredAt()))
+                .param("launchReason", dispatch.deferral() == null ? null : dispatch.deferral().launchReason())
                 .update();
         replaceExpectedFiles(dispatch);
     }
@@ -109,11 +113,6 @@ public class DispatchStore {
         return override == null || !override.route().namesAnEffort() ? null : override.route().effort().word();
     }
 
-    private static String overridePlanOf(Dispatch dispatch) {
-        CaptainOverride override = dispatch.captainsOverride();
-        return override == null || !override.namesOnlyAnEffort() ? null : override.liftedByPlan().toString();
-    }
-
     private void replaceExpectedFiles(Dispatch dispatch) {
         store.sql("delete from dispatch_file where task_id = :task").param("task", dispatch.task().value()).update();
         if (dispatch.expectedChange() == null) {
@@ -146,9 +145,10 @@ public class DispatchStore {
                 row.getString("override_model"),
                 row.getString("override_effort"),
                 row.getString("override_reason"),
-                row.getString("override_plan"),
+                row.getInt("override_names_a_model") == 1,
                 row.getString("requested_at"),
-                row.getString("deferred_at"));
+                row.getString("deferred_at"),
+                row.getString("deferred_launch_reason"));
     }
 
     private record DispatchRow(
@@ -160,9 +160,10 @@ public class DispatchStore {
             String overrideModel,
             String overrideEffort,
             String overrideReason,
-            String overridePlan,
+            boolean overrideNamesAModel,
             String requested,
-            String deferred) {
+            String deferred,
+            String deferredLaunchReason) {
 
         Dispatch dispatch(List<String> expectedFiles) {
             return new Dispatch(
@@ -173,7 +174,7 @@ public class DispatchStore {
                     expectedChange == null ? null : new ExpectedChange(expectedChange, expectedFiles),
                     captainsOverride(),
                     Columns.instant(requested),
-                    Columns.instant(deferred));
+                    deferred == null ? null : new Deferral(Columns.instant(deferred), deferredLaunchReason));
         }
 
         private CaptainOverride captainsOverride() {
@@ -181,8 +182,7 @@ public class DispatchStore {
                 return null;
             }
             EffortLevel effort = overrideEffort == null ? null : EffortLevel.named(overrideEffort);
-            WorkKey plan = overridePlan == null ? null : WorkKey.parse(overridePlan);
-            return new CaptainOverride(new Route(new ModelId(overrideModel), effort), overrideReason, plan);
+            return new CaptainOverride(new Route(new ModelId(overrideModel), effort), overrideReason, overrideNamesAModel);
         }
     }
 }

@@ -150,6 +150,9 @@ class MechanicalChangeTest {
         home.launchDeferredDispatches().launchWhereThereIsRoom();
 
         assertThat(home.workers().get(new WorkerId(TASK, 2)).orElseThrow().category()).isEqualTo(CategoryId.IMPLEMENTATION);
+        assertThat(home.events().ofTask(TASK)).filteredOn(event -> event.type().equals("TaskDispatched")).last()
+                .satisfies(event -> assertThat(event.text("because")).startsWith("the mechanical change of rename-lamp#1 was refused: the change touches"
+                        + " [src/Horn.java], which the brief did not name; its first launch failed: The priority of rename-lamp's item could not be read"));
         assertThat(Files.readString(home.workersRoot().taskDirectory(TASK).resolve("brief.md")))
                 .contains("A mechanical worker's done was refused: the change touches [src/Horn.java], which the brief did not name.");
     }

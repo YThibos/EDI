@@ -35,9 +35,12 @@ drop table worker_notice;
 
 alter table worker_notice_with_urgent_work rename to worker_notice;
 
-alter table dispatch add column override_plan text references plan (work_key);
+alter table dispatch add column override_names_a_model integer not null default 1 check (override_names_a_model in (0, 1));
+
+alter table dispatch add column deferred_launch_reason text;
 
 update dispatch
-set override_plan = (select plan_slice.plan_key from plan_slice
-                     where plan_slice.task_id = dispatch.task_id
-                       and dispatch.override_reason = 'the effort word for the plan ' || plan_slice.plan_key);
+set override_names_a_model = 0
+where exists (select 1 from plan_slice
+              where plan_slice.task_id = dispatch.task_id
+                and dispatch.override_reason = 'the effort word for the plan ' || plan_slice.plan_key);

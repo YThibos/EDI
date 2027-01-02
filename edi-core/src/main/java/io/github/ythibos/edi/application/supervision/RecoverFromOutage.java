@@ -19,6 +19,7 @@ import io.github.ythibos.edi.application.primary.PrimarySessions;
 import io.github.ythibos.edi.application.worker.WorkerListQuery;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.dispatch.CaptainOverride;
+import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
 import io.github.ythibos.edi.domain.dispatch.ModelId;
 import io.github.ythibos.edi.domain.dispatch.Route;
@@ -110,9 +111,11 @@ public class RecoverFromOutage {
         if (change == null || change.isEmpty()) {
             return null;
         }
-        Route now = routes.chosenFor(task, dispatches.of(task.id()).orElseThrow()).route();
+        Dispatch dispatch = dispatches.of(task.id()).orElseThrow();
+        Route now = routes.chosenFor(task, dispatch).route();
         Route changed = new Route(change.model() == null ? now.model() : change.model(), change.effort() == null ? now.effort() : change.effort());
-        return new CaptainOverride(changed, "the captain's answer to number " + number + " on the outage hold list");
+        boolean namesAModel = change.model() != null || dispatch.isHeldToAModelByTheCaptain();
+        return new CaptainOverride(changed, "the captain's answer to number " + number + " on the outage hold list", namesAModel);
     }
 
     private static LaunchKind launchKindOf(RecoveryAction action) {

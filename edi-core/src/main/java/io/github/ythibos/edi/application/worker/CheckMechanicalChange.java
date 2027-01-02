@@ -27,6 +27,7 @@ import io.github.ythibos.edi.application.dispatch.LaunchWorker;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
+import io.github.ythibos.edi.domain.dispatch.Deferral;
 import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.MechanicalChangeAccepted;
@@ -158,11 +159,13 @@ public class CheckMechanicalChange {
 
     private void handToAnImplementationWorker(WorkerId id, Workplace workplace, String because) {
         Dispatch handedOver = workplace.dispatch().asImplementationBecause(because);
+        String launchReason = "the mechanical change of " + id + " was refused: " + because;
         try {
-            launcher.launch(handedOver, "the mechanical change of " + id + " was refused: " + because, Actor.CORE);
+            launcher.launch(handedOver, launchReason, Actor.CORE);
         } catch (RuntimeException failed) {
             LOG.warn("The implementation worker that takes over from {} could not start, so its launch is deferred: {}", id, failed.getMessage());
-            transaction.executeWithoutResult(_ -> dispatches.save(handedOver.deferred(clock.now())));
+            Deferral untilTheNextRound = new Deferral(clock.now(), launchReason + "; its first launch failed: " + failed.getMessage());
+            transaction.executeWithoutResult(_ -> dispatches.save(handedOver.deferred(untilTheNextRound)));
         }
     }
 }

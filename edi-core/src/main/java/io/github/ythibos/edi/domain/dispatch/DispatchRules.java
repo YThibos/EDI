@@ -196,7 +196,7 @@ public record DispatchRules(List<ProjectOverride> projectOverrides, List<Dispatc
 
     private Optional<ChosenRoute> urgentLiftFor(CategoryId category, TaskPriority priority, CaptainOverride captainsOverride) {
         return urgentRouteFor(category, priority)
-                .filter(_ -> captainsOverride.namesOnlyAnEffort())
+                .filter(_ -> !captainsOverride.namesAModel())
                 .map(urgent -> urgent.chosenFor(category, captainsOverride));
     }
 

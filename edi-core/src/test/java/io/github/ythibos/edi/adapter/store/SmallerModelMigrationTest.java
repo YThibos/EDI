@@ -18,7 +18,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 import io.github.ythibos.edi.domain.authority.Authorisation;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
-import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.NoticeKind;
 import io.github.ythibos.edi.domain.worker.WorkerId;
@@ -48,8 +47,8 @@ class SmallerModelMigrationTest {
         WorkerNotice urgent = new WorkerNotice(NoticeKind.URGENT_ON_A_SMALLER_MODEL, BEFORE);
         notices.notice(WorkerId.first(LAMP), urgent, NOW);
 
-        assertThat(new DispatchStore(jdbc).of(LAMP).orElseThrow().captainsOverride().liftedByPlan()).isEqualTo(WorkKey.parse("HRN-40"));
-        assertThat(new DispatchStore(jdbc).of(new TaskId("fit-horn")).orElseThrow().captainsOverride().namesOnlyAnEffort()).isFalse();
+        assertThat(new DispatchStore(jdbc).of(LAMP).orElseThrow().captainsOverride().namesAModel()).isFalse();
+        assertThat(new DispatchStore(jdbc).of(new TaskId("fit-horn")).orElseThrow().captainsOverride().namesAModel()).isTrue();
         assertThat(words.onTheTask(LAMP)).extracting(Authorisation::verbatim, Authorisation::act).containsExactly(
                 tuple("Run the lamp at xhigh.", CaptainWordAct.EFFORT_ABOVE_HIGH),
                 tuple("Sonnet will do for the lamp.", CaptainWordAct.SMALLER_MODEL));

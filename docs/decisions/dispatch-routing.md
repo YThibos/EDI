@@ -22,7 +22,17 @@ The `urgent` entry states its reason and a model the roster allows, or the file 
 Only GitHub lists the issues a priority is read from ([forge-adapters](forge-adapters.md)), so every item of a project on GitLab, or without a forge, counts as normal there, and neither the urgent route nor its refusal nor its wake ever applies to it.
 `CurrentRoutes.chosenForALaunchOf` holds every launch to the urgent route, a dispatch, a deferred one, a slice of a plan, the preview of a brief, a relaunch and an answer on the outage hold list alike: a captain's override whose model ranks below the urgent one in the roster is refused, naming the urgent model and the word it needs, until the captain's word for `smaller-model` is recorded on that task ([captains-word](captains-word.md)).
 On that word the launch runs on the smaller model, and the route it reports and the choice recorded with `TaskDispatched` and `WorkerRelaunched` carry the word.
-A plan's effort word names an effort and never a model (`CaptainOverride.namesOnlyAnEffort`, `dispatch.override_plan`), so a slice it lifts runs on the urgent model at the plan's effort once its item is urgent, at its first dispatch and at every relaunch, and the choice names the urgent rule and the plan.
+A captain's override either names a model or only an effort (`CaptainOverride.namesAModel`, `dispatch.override_names_a_model`), and only one that names a model is held against the urgent one:
+
+| The captain's words | Names a model | Once the item is urgent |
+| --- | --- | --- |
+| `edi dispatch --override-model`, with or without an effort | yes | below the urgent model, refused without the word for `smaller-model` |
+| `edi recover --model`, with or without an effort | yes | the same |
+| `edi recover --effort` alone, on a task whose override named a model | yes, the one it named | the same |
+| `edi recover --effort` alone, on any other task | no | the urgent model at that effort |
+| The effort word on a plan ([plans](plans.md)) | no | the urgent model at the plan's effort |
+
+An override of the effort alone follows the urgent rule at the first dispatch and at every relaunch, and the choice names that rule and the captain's words.
 When the priority cannot be read, a building launch below the urgent model without that word is refused, saying so and that trying again is enough; a launch at or above the urgent model, or in another category, goes on.
 Each delivery round, every ten minutes so the forge is not asked at every supervision round, wakes the primary once per worker, as `urgent-on-a-smaller-model`, when the item of a worker that runs below the urgent model is urgent and no such word stands, and leaves the worker running (`NoticeUrgentWorkOnASmallerModel`).
 Where the captain's override holds the worker below the urgent model, a relaunch would be refused, so the wake is `urgent-on-an-override-to-a-smaller-model` and names the dispatch with a new override that moves it.

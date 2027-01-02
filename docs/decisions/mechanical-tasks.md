@@ -15,7 +15,7 @@ A mechanical worker's `edi status done` has its claims checked like any done ([d
 The supervision round runs `CheckMechanicalChange` off the scheduler thread: every file changed since `origin/<base>`, committed or not, must be named, at least one named file must change, and `sh -c <verify>` must succeed in the copy within 60 minutes, with its output in `mechanical-verify.log`.
 An accepted check records `MechanicalChangeAccepted` and the work is delivered by its mode, so the mechanical check gates the delivery.
 A refused check records `MechanicalChangeRefused` with the reason, closes the worker's window, and launches an `implementation` worker in the same copy, whose brief says why.
-When that worker cannot start, such as while its item's priority cannot be read ([dispatch-routing](dispatch-routing.md)), its dispatch is saved as deferred, so the next supervision round with room tries it once more, and a second failure wakes the primary as `deferred-launch-failed` with the reason; the dispatch stays an `implementation` one for the next `edi dispatch`.
+When that worker cannot start, such as while its item's priority cannot be read ([dispatch-routing](dispatch-routing.md)), its dispatch is saved as deferred, so the next supervision round with room tries it once more, recording the refused change and the failed first launch as its reason (`Deferral`), and a second failure wakes the primary as `deferred-launch-failed` with the reason; the dispatch stays an `implementation` one for the next `edi dispatch`.
 
 ## Why
 

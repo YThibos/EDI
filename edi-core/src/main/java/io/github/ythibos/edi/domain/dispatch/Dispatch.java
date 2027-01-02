@@ -17,7 +17,7 @@ public record Dispatch(
         ExpectedChange expectedChange,
         CaptainOverride captainsOverride,
         Instant requestedAt,
-        Instant deferredAt) {
+        Deferral deferral) {
 
     public Dispatch {
         Objects.requireNonNull(task, "A dispatch is for a task.");
@@ -36,11 +36,15 @@ public record Dispatch(
     }
 
     public boolean isHeldToAModelByTheCaptain() {
-        return captainsOverride != null && !captainsOverride.namesOnlyAnEffort();
+        return captainsOverride != null && captainsOverride.namesAModel();
     }
 
-    public Dispatch deferred(Instant at) {
-        return new Dispatch(task, category, branch, spec, expectedChange, captainsOverride, requestedAt, at);
+    public Instant deferredAt() {
+        return deferral == null ? null : deferral.at();
+    }
+
+    public Dispatch deferred(Deferral newDeferral) {
+        return new Dispatch(task, category, branch, spec, expectedChange, captainsOverride, requestedAt, newDeferral);
     }
 
     public Dispatch undeferred() {
@@ -48,7 +52,7 @@ public record Dispatch(
     }
 
     public Dispatch overriddenBy(CaptainOverride captainsNewOverride) {
-        return new Dispatch(task, category, branch, spec, expectedChange, captainsNewOverride, requestedAt, deferredAt);
+        return new Dispatch(task, category, branch, spec, expectedChange, captainsNewOverride, requestedAt, deferral);
     }
 
     public Dispatch asImplementationOfItsPlan() {
