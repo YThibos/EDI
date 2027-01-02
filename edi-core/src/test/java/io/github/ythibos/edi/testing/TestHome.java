@@ -19,6 +19,7 @@ import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.browser.CaptainsBrowser;
 import io.github.ythibos.edi.adapter.browser.WorkersBrowser;
 import io.github.ythibos.edi.adapter.build.ProjectBuild;
+import io.github.ythibos.edi.adapter.clock.SystemClock;
 import io.github.ythibos.edi.adapter.fork.ForkBacklogReader;
 import io.github.ythibos.edi.adapter.fork.ForkEnvironment;
 import io.github.ythibos.edi.adapter.fork.ForkRoutingRulesReader;
@@ -30,6 +31,7 @@ import io.github.ythibos.edi.adapter.health.CoreMeters;
 import io.github.ythibos.edi.adapter.home.DispatchRulesFile;
 import io.github.ythibos.edi.adapter.home.HomeSetup;
 import io.github.ythibos.edi.adapter.home.EdiConfiguration;
+import io.github.ythibos.edi.adapter.home.ExpressionPictures;
 import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.home.TaskDirectories;
 import io.github.ythibos.edi.adapter.home.WorkersRoot;
@@ -158,7 +160,9 @@ import io.github.ythibos.edi.application.dispatch.LaunchWorker;
 import io.github.ythibos.edi.application.dispatch.ResearchBeforeImplementation;
 import io.github.ythibos.edi.application.dispatch.ResearchFirstPilot;
 import io.github.ythibos.edi.application.dispatch.ResumeNotes;
+import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.Speech;
+import io.github.ythibos.edi.application.primary.ShowTheMessageRead;
 import io.github.ythibos.edi.application.publish.ReadOutgoingWork;
 import io.github.ythibos.edi.application.speech.SpeakFinishedReplies;
 import io.github.ythibos.edi.application.speech.ChangeSpeech;
@@ -191,6 +195,7 @@ import io.github.ythibos.edi.application.migration.ForkMigrationPlanner;
 import io.github.ythibos.edi.application.migration.HomeImportPlanner;
 import io.github.ythibos.edi.application.migration.HomeWriter;
 import io.github.ythibos.edi.application.migration.MigrateFirstofficer;
+import io.github.ythibos.edi.application.personality.AnswerToTheMood;
 import io.github.ythibos.edi.application.personality.ChangePersonality;
 import io.github.ythibos.edi.application.personality.ExampleQuery;
 import io.github.ythibos.edi.application.personality.KeepExamples;
@@ -295,6 +300,7 @@ import io.github.ythibos.edi.application.worker.RemindOfUnansweredQuestions;
 import io.github.ythibos.edi.application.worker.CheckMechanicalChange;
 import io.github.ythibos.edi.application.worker.CountRecoveryCost;
 import io.github.ythibos.edi.application.worker.GuardToolCall;
+import io.github.ythibos.edi.application.visor.ExpressionsOnTheVisor;
 import io.github.ythibos.edi.application.visor.ShowTheVisor;
 import io.github.ythibos.edi.application.worker.HandoverStages;
 import io.github.ythibos.edi.application.worker.InboxNotice;
@@ -328,6 +334,7 @@ import io.github.ythibos.edi.domain.task.TaskStage;
 import io.github.ythibos.edi.domain.validation.Validation;
 import io.github.ythibos.edi.domain.validation.ValidationId;
 import io.github.ythibos.edi.domain.validation.ValidationOutcome;
+import io.github.ythibos.edi.domain.visor.Expression;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
@@ -511,6 +518,16 @@ public final class TestHome {
         Files.createDirectories(written.getParent());
         Files.writeString(written, content);
         return this;
+    }
+
+    public TestHome withAPlaceholderForEveryExpression(String setting) throws IOException {
+        StringBuilder profile = new StringBuilder("visor:\n  " + setting + "\n  pictures:\n");
+        for (Expression expression : Expression.values()) {
+            String picture = "visor/" + expression.word() + ".png";
+            writing(picture, "a plain placeholder");
+            profile.append("    ").append(expression.word()).append(": ").append(picture).append("\n");
+        }
+        return writing("config/machine.yaml", profile.toString());
     }
 
     public TestHome storing(List<Task> fixtureTasks) {
@@ -1367,8 +1384,29 @@ public final class TestHome {
         return showTheVisorTelling(_ -> { });
     }
 
+    public ShowTheVisor showTheVisorOnTheRealClock(VisorFile file) {
+        return showTheVisor(new SystemClock(), file, _ -> { });
+    }
+
     public ShowTheVisor showTheVisorTelling(ApplicationEventPublisher publisher) {
-        return new ShowTheVisor(fleetSnapshot(), workers, workerList(), runsOfRecord(), new VisorFile(home), transaction, publisher);
+        return showTheVisor(clock, new VisorFile(home), publisher);
+    }
+
+    public ShowTheVisor showTheVisorWriting(VisorFile file) {
+        return showTheVisor(clock, file, _ -> { });
+    }
+
+    private ShowTheVisor showTheVisor(Clock time, VisorFile file, ApplicationEventPublisher publisher) {
+        return new ShowTheVisor(fleetSnapshot(), workers, workerList(), runsOfRecord(), new ExpressionsOnTheVisor(expressionPictures(), time),
+                file, transaction, publisher);
+    }
+
+    public ShowTheMessageRead showTheMessageReadOn(ShowTheVisor visor) {
+        return new ShowTheMessageRead(visor, new AnswerToTheMood(), expressionPictures(), runtime, clock);
+    }
+
+    private ExpressionPictures expressionPictures() {
+        return new ExpressionPictures(home, machineProfile);
     }
 
     public TaskBranches taskBranches() {
