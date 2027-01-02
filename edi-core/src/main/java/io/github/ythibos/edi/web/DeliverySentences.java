@@ -100,7 +100,7 @@ final class DeliverySentences {
     static String stepChecked(StepChecked checked) {
         return checked.check().passed()
                 ? "Ticked " + checked.call() + " on your check; the sitrep page folds it under \"Checked for you\" with its evidence, and the captain can put it back on his list."
-                : checked.call() + " failed its check, so it stays open with the evidence; file the bug, tell the captain, and check it again once it is fixed.";
+                : checked.call() + " failed its check, so it stays open with the evidence; file the bug, tell the captain, and check it again once it is fixed, an ask for his word only after a new do it.";
     }
 
     static String stepNotChecked(CallKey step) {

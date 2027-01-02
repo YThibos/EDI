@@ -79,10 +79,10 @@ public class CheckSteps {
         String step = ask.step().call().toString();
         return switch (ask.answer().orElse(null)) {
             case DO_IT -> Optional.empty();
-            case MYSELF -> Optional.of("The captain does " + step + " himself, so only his own tick closes it.");
+            case MYSELF -> Optional.of("The captain does " + step + " himself, so leave it until he ticks it or says do it.");
             case NOT_NOW -> Optional.of("The captain said not now to " + step + ", so leave it until he says do it.");
             case null -> Optional.of(step + " asks for the captain's word, and no do it of his stands for it, so leave it until he says do it on the sitrep page,"
-                    + " once for each try; when he said it in the chat, close it with edi tick " + step + " and his cited message.");
+                    + " once for each try; when he said it in the chat, ask him to press it there.");
         };
     }
 

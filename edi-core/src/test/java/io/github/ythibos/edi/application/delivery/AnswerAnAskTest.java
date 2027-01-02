@@ -177,7 +177,7 @@ class AnswerAnAskTest {
 
     @ParameterizedTest
     @CsvSource(delimiter = '|', value = {
-            "MYSELF | The captain does step:fit-lamp:2 himself, so only his own tick closes it.",
+            "MYSELF | The captain does step:fit-lamp:2 himself, so leave it until he ticks it or says do it.",
             "NOT_NOW | The captain said not now to step:fit-lamp:2, so leave it until he says do it."})
     void refusesACheckOfAnAskHeKeptForHimselfOrPutOff(AnswerToAnAsk given, String why) {
         answer(FOLDER, given);
@@ -249,7 +249,7 @@ class AnswerAnAskTest {
         assertThatThrownBy(() -> home.checkSteps().checked(ask, "ls /data", "tides", "passed", Actor.PRIMARY))
                 .isInstanceOfSatisfying(Refusal.class, refusal -> assertThat(refusal.rule()).isEqualTo(Rule.STEP_EVIDENCE))
                 .hasMessage(ask + " asks for the captain's word, and no do it of his stands for it, so leave it until he says do it on the sitrep page, once for"
-                        + " each try; when he said it in the chat, close it with edi tick " + ask + " and his cited message.");
+                        + " each try; when he said it in the chat, ask him to press it there.");
         assertThatThrownBy(() -> home.checkSteps().notChecked(ask, "The key store is closed.", Actor.PRIMARY)).isInstanceOf(Refusal.class);
     }
 

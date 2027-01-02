@@ -39,7 +39,7 @@ It says what the primary would do, where, and how to undo it, the last two read 
 It offers three answers, `POST /api/calls/{call}/answer`, the captain's alone, recorded as `AskAnswered` with the words he was shown (`AnswerAnAsk`).
 "Do it" is his word for that one act: the ask leaves the list, the primary is woken at once ([wakes-and-turn-end](wakes-and-turn-end.md)), and once a check of its own shows the act done it stands under "Checked for you" with its evidence; when the act failed, could not be done or is put back, the ask returns with what was found and all three answers, since his word was for the one try.
 "I do it myself" keeps the ask on the list with a tick, and "Not now" puts it under its own heading at the foot, in no count and with no notification; both keep offering the other two answers and keep showing what the last try found.
-A check of the primary's is refused for every ask without a standing "Do it": one he did not answer, one whose try failed or could not be made, one he put back, does himself or put off (`CheckSteps`, `delivery.step-evidence`); an act he allowed in the chat is closed with `edi tick` and his cited message.
+A check of the primary's is refused for every ask without a standing "Do it": one he did not answer, one whose try failed or could not be made, one he put back, does himself or put off (`CheckSteps`, `delivery.step-evidence`); a "do it" he says in the chat is pressed on the page, so an act done on his word always shows its evidence, and `edi tick` on an ask only ever says that he did it himself.
 A ticket's quiet line for nothing open is not shown while an ask of that ticket is on the list, so the page never says both that nothing is his and that something is.
 A box that holds a stop shows, folded under its slices, what was proven before the merge, per slice and with nothing to tick, as the listing recorded it from the note at the merge.
 Each step's wording reaches the page as pieces, `StepText` reading its code spans and links and `StepTextPresenter` giving each the address it opens from the captain's browser: a link to `#<heading>` opens that section of the note on the task panel's report tab, by the anchor `NoteHeadings` gives every heading of the note for the served page and the step rule alike, a relative link the repository's file on the forge at the commit the delivery landed as (`TaskLinks.filesAsLanded`), a link to an absolute path inside the task's directory that file from the console, and any other path on the machine, linked or in a code span, shows as code with a "copy as address" button.
@@ -98,6 +98,7 @@ An entry that settles leaves at once, so the captain's tick only ever says that 
 - The core running a step's command itself - a worker's text would run on the captain's machine unread.
 - Asking for his word inside the delivery's box - the ask is hidden in a folded entry, and the box's tick would say he did an act he was asked to allow.
 - Letting one "Do it" cover a second try or a later act - the act he read about failed, so what he allows next is another act.
+- Closing an act he allowed in the chat with `edi tick` - the tick says that he did it, and the act would leave the list with no evidence and no way to put it back.
 - Dropping an ask on "Not now" - the act the change needs would be forgotten without notice.
 - Showing a check for a number of days only - its evidence and the way to put the step back would leave the page unasked.
 - Carrying every checked step in `edi-sitrep.v1` - the document and the work of each read would grow for the life of the store, for a section that is mostly folded.
@@ -114,6 +115,7 @@ An entry that settles leaves at once, so the captain's tick only ever says that 
 - Bad: a relative link opens nothing on the forge until the delivery's landed commit is recorded, so until then it shows as code.
 - Bad: a delivery note's headings are read by their words, so a note that names its steps differently shows none.
 - Good: the captain gives his word in one press beside what it changes and how to undo it, and the primary acts on it also while he keeps the chat quiet.
+- Bad: a "do it" said in the chat still needs his press on the page.
 - Bad: an ask written before notes named where and how to undo shows that the note does not say, and he asks or looks it up.
 - Good: an update is one line that says what it brings, so the list holds no step to run it.
 - Bad: a change the clone has not fetched is counted as lacking, and a recorded build the clone no longer holds shows no line.

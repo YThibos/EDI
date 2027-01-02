@@ -319,7 +319,7 @@ class ConfirmationTextTest {
                 "Ticked step:lantern:1 on your check; the sitrep page folds it under \"Checked for you\" with its evidence,"
                         + " and the captain can put it back on his list.\n");
         assertThat(text.text(new Confirmation.StepChecked(step, checkOfTheLantern("failed")))).isEqualTo(
-                "step:lantern:1 failed its check, so it stays open with the evidence; file the bug, tell the captain, and check it again once it is fixed.\n");
+                "step:lantern:1 failed its check, so it stays open with the evidence; file the bug, tell the captain, and check it again once it is fixed, an ask for his word only after a new do it.\n");
         assertThat(text.text(new Confirmation.StepNotChecked(step))).isEqualTo("step:lantern:1 is on the captain's list, with the reason you could not check it.\n");
         assertThat(text.text(new Confirmation.StepPutBack(step))).isEqualTo("step:lantern:1 is back on the captain's list: only his own tick closes it, or for an ask for his word also a new do it.\n");
     }
