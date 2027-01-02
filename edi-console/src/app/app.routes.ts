@@ -1,5 +1,6 @@
 import { Routes, UrlMatchResult, UrlSegment } from '@angular/router';
 
+import { BridgeView } from './bridge/bridge-view';
 import { FleetView } from './fleet/fleet-view';
 import { LandedView } from './landed/landed-view';
 import { SignInPage } from './sign-in/sign-in-page';
@@ -20,6 +21,7 @@ export const routes: Routes = [
   { path: 'fleet', component: FleetView, title: 'FLEET · EDI' },
   { path: 'week', component: WeekView, title: 'WEEK · EDI' },
   { path: 'landed', component: LandedView, title: 'LANDED · EDI' },
+  { path: 'bridge', component: BridgeView, title: 'BRIDGE · EDI' },
   { path: 'login', component: SignInPage, title: 'Sign in · EDI' },
   { path: '**', redirectTo: '' },
 ];

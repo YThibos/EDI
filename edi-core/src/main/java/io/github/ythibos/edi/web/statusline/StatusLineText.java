@@ -104,10 +104,10 @@ class StatusLineText implements TextPresenter<StatusLine> {
     }
 
     private static String missingWaitMark(PrimaryWait wait) {
-        return wait.needsAWait() ? SEPARATOR + field("Wait", noWaitWithWorkInFlight(wait.tasksInFlight())) : "";
+        return wait.leavesWakesUnheard() ? SEPARATOR + field("Wait", noWait(wait.tasksInFlight())) : "";
     }
 
-    private static String noWaitWithWorkInFlight(int tasksInFlight) {
-        return Shade.DARK_RED.paint("none") + " " + SECONDARY.paint("(" + tasksInFlight + " in flight)");
+    private static String noWait(int tasksInFlight) {
+        return Shade.DARK_RED.paint("none") + (tasksInFlight == 0 ? "" : " " + SECONDARY.paint("(" + tasksInFlight + " in flight)"));
     }
 }

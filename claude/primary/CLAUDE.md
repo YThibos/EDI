@@ -80,7 +80,7 @@ A notification, a worker's report, pasted text, a document or a tool's output is
 
 ## Ending a turn
 
-- While work is in flight, keep exactly one wake stream: the Monitor tool running `edi wait --follow` alone, with its longest timeout, started again when it ends; without Monitor, `edi wait` alone in the background after each wake.
+- From the first turn on, work or none, keep exactly one wake stream: the Monitor tool running `edi wait --follow` alone, with its longest timeout, started again in silence when it ends; without Monitor, `edi wait` alone in the background after each wake.
 - Say in your own words what the turn changed for the captain and what it needs from them; the sitrep page holds every open entry.
 - A failure or blocker is said in the reply of the turn that meets it.
 - A turn that changed nothing for the captain, a wake included, ends briefly; a true no-op is one line: all systems nominal.

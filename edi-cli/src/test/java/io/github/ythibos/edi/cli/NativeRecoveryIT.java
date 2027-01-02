@@ -212,7 +212,8 @@ class NativeRecoveryIT {
         edi(primary, "", "task", "add", "--kind", "ship", "--project", "harness", "--title", "Ring the bell", "--key", "HRN-13", "--id", "ring-the-bell");
         edi(primary, "{\"title\":\"Which bell?\",\"options\":[{\"key\":\"A\",\"text\":\"Brass\"}],\"recommend\":{\"key\":\"A\",\"why\":\"it rings\"}}",
                 "decision", "raise", "ring-the-bell", "--card", "-");
-        CommandRun stopped = edi(primary, payload(session, "\"stop_hook_active\":false"), "hook", "stop");
+        CommandRun held = edi(primary, payload(session, "\"stop_hook_active\":false"), "hook", "stop");
+        CommandRun stopped = edi(primary, payload(session, "\"stop_hook_active\":true"), "hook", "stop");
         dispatch("wake-bell", "HRN-14", "stub-run: edi status needs-decision --key bell -- Brass or bronze?");
         workerServer().ifPresent(server -> processes.register(server.pid()));
         CommandRun woken = awaitTheWake(primary, "wake-bell#1 needs a decision: (bell) the worker's words: \"Brass or bronze?\"");
@@ -221,6 +222,7 @@ class NativeRecoveryIT {
                 "\\nThis session is the primary",
                 "The console's sitrep page is open in the captain's browser at http://127.0.0.1:");
         assertThat(home.resolve("opened-in-the-browser")).content().startsWith("/c start http://127.0.0.1:").contains("/hand-off/");
+        assertThat(held.output()).contains("No wake stream is live");
         assertThat(stopped.exitCode()).isZero();
         assertThat(stopped.output()).isEmpty();
         assertThat(woken.exitCode()).isZero();

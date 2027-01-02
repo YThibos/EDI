@@ -121,28 +121,51 @@ class PrimaryRulesTest {
     void asksForAWaitWhileWorkIsInFlightAndNoWakeStreamIsLive() {
         PrimaryTurn turn = PrimaryTurn.startedBy(PromptId.UNNAMED, false, START);
 
-        assertThat(TurnEnd.of(turn, new TurnCircumstances(false, false, false, false))).isEqualTo(TurnEnd.ENDS);
-        assertThat(TurnEnd.of(turn, new TurnCircumstances(true, false, false, false))).isEqualTo(TurnEnd.STARTS_THE_WAIT);
-        assertThat(TurnEnd.of(turn, new TurnCircumstances(true, true, false, false))).isEqualTo(TurnEnd.ENDS);
-        assertThat(TurnEnd.of(heldThrice(turn), new TurnCircumstances(true, false, false, false))).isEqualTo(TurnEnd.ENDS);
-        assertThat(TurnEnd.of(null, new TurnCircumstances(true, false, false, false))).isEqualTo(TurnEnd.ENDS);
+        assertThat(TurnEnd.of(turn, new TurnCircumstances(true, false, false, false, false))).isEqualTo(TurnEnd.STARTS_THE_WAIT);
+        assertThat(TurnEnd.of(turn, new TurnCircumstances(true, true, false, false, false))).isEqualTo(TurnEnd.ENDS);
+        assertThat(TurnEnd.of(heldThrice(turn), new TurnCircumstances(true, false, false, false, false))).isEqualTo(TurnEnd.ENDS);
+        assertThat(TurnEnd.of(null, new TurnCircumstances(true, false, false, false, false))).isEqualTo(TurnEnd.ENDS);
+    }
+
+    @Test
+    void asksAnIdleSessionToListenOnceWhileNoWakeStreamIsLive() {
+        PrimaryTurn turn = PrimaryTurn.startedBy(PromptId.UNNAMED, false, START);
+
+        assertThat(TurnEnd.of(turn, new TurnCircumstances(false, false, false, false, false))).isEqualTo(TurnEnd.LISTENS_WHILE_IDLE);
+        assertThat(TurnEnd.of(turn, new TurnCircumstances(false, false, true, false, false))).isEqualTo(TurnEnd.ENDS);
+        assertThat(TurnEnd.of(turn, new TurnCircumstances(false, true, false, false, false))).isEqualTo(TurnEnd.ENDS);
+        assertThat(TurnEnd.of(turn, new TurnCircumstances(true, false, true, false, false))).isEqualTo(TurnEnd.STARTS_THE_WAIT);
+        assertThat(TurnEnd.of(turn, new TurnCircumstances(false, false, false, true, false))).isEqualTo(TurnEnd.CARRIES_THE_ANSWERS);
+        assertThat(TurnEnd.of(heldThrice(turn), new TurnCircumstances(false, false, false, false, false))).isEqualTo(TurnEnd.ENDS);
+    }
+
+    @Test
+    void remembersThatAnIdleSessionWasAskedToListenUntilAnotherStreamStartsOrTheSessionEnds() {
+        PrimarySession prompted = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp.", RecordedSource.TYPED_BY_A_PERSON), PromptId.UNNAMED, START);
+        PrimarySession asked = prompted.stopHeld(TurnEnd.LISTENS_WHILE_IDLE, ANSWER, START.plusSeconds(60));
+
+        assertThat(prompted.stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER, START.plusSeconds(60)).wasAskedForAWaitSince(Optional.empty())).isFalse();
+        assertThat(asked.wasAskedForAWaitSince(Optional.empty())).isTrue();
+        assertThat(asked.wasAskedForAWaitSince(Optional.of(START))).isTrue();
+        assertThat(asked.wasAskedForAWaitSince(Optional.of(START.plusSeconds(90)))).isFalse();
+        assertThat(asked.ended(START.plusSeconds(120)).wasAskedForAWaitSince(Optional.empty())).isFalse();
     }
 
     @Test
     void holdsATurnForAnAnsweredDecisionWhoseWorkerStillWaitsOnItsQuestion() {
         PrimaryTurn turn = PrimaryTurn.startedBy(PromptId.UNNAMED, false, START);
 
-        assertThat(TurnEnd.of(turn, new TurnCircumstances(true, false, true, false))).isEqualTo(TurnEnd.CARRIES_THE_ANSWERS);
-        assertThat(TurnEnd.of(heldThrice(turn), new TurnCircumstances(false, false, true, false))).isEqualTo(TurnEnd.ENDS);
+        assertThat(TurnEnd.of(turn, new TurnCircumstances(true, false, false, true, false))).isEqualTo(TurnEnd.CARRIES_THE_ANSWERS);
+        assertThat(TurnEnd.of(heldThrice(turn), new TurnCircumstances(false, false, false, true, false))).isEqualTo(TurnEnd.ENDS);
     }
 
     @Test
     void asksForTheReplysHeadingsAtItsFirstStopOnlyAndBeforeAnythingElse() {
         PrimaryTurn turn = PrimaryTurn.startedBy(PromptId.UNNAMED, false, START);
 
-        assertThat(TurnEnd.of(turn, new TurnCircumstances(true, false, true, true))).isEqualTo(TurnEnd.LAYS_OUT_THE_REPLY);
-        assertThat(TurnEnd.of(turn.stopHeld(TurnEnd.LAYS_OUT_THE_REPLY, ANSWER), new TurnCircumstances(true, false, true, true))).isEqualTo(TurnEnd.CARRIES_THE_ANSWERS);
-        assertThat(TurnEnd.of(turn.stopHeld(TurnEnd.LAYS_OUT_THE_REPLY, ANSWER), new TurnCircumstances(false, false, false, true))).isEqualTo(TurnEnd.ENDS);
+        assertThat(TurnEnd.of(turn, new TurnCircumstances(true, false, false, true, true))).isEqualTo(TurnEnd.LAYS_OUT_THE_REPLY);
+        assertThat(TurnEnd.of(turn.stopHeld(TurnEnd.LAYS_OUT_THE_REPLY, ANSWER), new TurnCircumstances(true, false, false, true, true))).isEqualTo(TurnEnd.CARRIES_THE_ANSWERS);
+        assertThat(TurnEnd.of(turn.stopHeld(TurnEnd.LAYS_OUT_THE_REPLY, ANSWER), new TurnCircumstances(false, true, false, false, true))).isEqualTo(TurnEnd.ENDS);
     }
 
     @Test
@@ -163,12 +186,13 @@ class PrimaryRulesTest {
         assertThat(TurnEnd.LAYS_OUT_THE_REPLY.holdsTheStop()).isTrue();
         assertThat(TurnEnd.CARRIES_THE_ANSWERS.holdsTheStop()).isTrue();
         assertThat(TurnEnd.STARTS_THE_WAIT.holdsTheStop()).isTrue();
+        assertThat(TurnEnd.LISTENS_WHILE_IDLE.holdsTheStop()).isTrue();
     }
 
     @Test
     void startsAFreshTurnAtEveryPromptThatCarriesNoPromptId() {
         PrimarySession firstTurn = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp.", RecordedSource.TYPED_BY_A_PERSON), PromptId.UNNAMED, START);
-        PrimarySession blocked = firstTurn.stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER);
+        PrimarySession blocked = firstTurn.stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER, START);
         PrimarySession secondTurn = blocked.promptSubmitted(new Prompt("<task-notification>", RecordedSource.TYPED_BY_A_PERSON), PromptId.UNNAMED, START.plusSeconds(60));
 
         assertThat(blocked.turn()).isEqualTo(new PrimaryTurn(PromptId.UNNAMED, START, true, 1, ANSWER));
@@ -181,7 +205,7 @@ class PrimaryRulesTest {
         PromptId lamp = new PromptId("lamp");
         PrimarySession typed = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp.", RecordedSource.TYPED_BY_A_PERSON), lamp, START);
 
-        PrimarySession woken = typed.stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER).promptSubmitted(new Prompt("<task-notification>", RecordedSource.TYPED_BY_A_PERSON), lamp, START.plusSeconds(60));
+        PrimarySession woken = typed.stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER, START).promptSubmitted(new Prompt("<task-notification>", RecordedSource.TYPED_BY_A_PERSON), lamp, START.plusSeconds(60));
 
         assertThat(woken.turn()).isEqualTo(new PrimaryTurn(lamp, START, true, 1, ANSWER));
         assertThat(woken.isInATurnTheCaptainTyped()).isTrue();
@@ -213,7 +237,7 @@ class PrimaryRulesTest {
     void answersTheMessageTheCaptainTypesIntoATurnHeldForTheWaitNotTheNewsItHeld() {
         PromptId bell = new PromptId("bell");
         PrimarySession held = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("<task-notification>", RecordedSource.TYPED_BY_A_PERSON), bell, START)
-                .stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER);
+                .stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER, START);
 
         PrimarySession typed = held.promptSubmitted(new Prompt("Wait, the lamp first.", RecordedSource.TYPED_BY_A_PERSON), bell, START.plusSeconds(60));
 
@@ -226,7 +250,7 @@ class PrimaryRulesTest {
     void keepsTheAnswerHeldInATypedTurnWhenAWakeIsTakenIntoIt() {
         PromptId lamp = new PromptId("lamp");
         PrimarySession held = PrimarySession.started(UUID.randomUUID(), null, START).promptSubmitted(new Prompt("Fit the lamp.", RecordedSource.TYPED_BY_A_PERSON), lamp, START)
-                .stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER);
+                .stopHeld(TurnEnd.STARTS_THE_WAIT, ANSWER, START);
 
         PrimarySession woken = held.promptSubmitted(new Prompt("<task-notification>", RecordedSource.TYPED_BY_A_PERSON), lamp, START.plusSeconds(60));
 
@@ -268,6 +292,18 @@ class PrimaryRulesTest {
         assertThat(PrimaryWait.of(Optional.empty(), Optional.empty(), 1).needsAWait()).isTrue();
         assertThat(PrimaryWait.of(Optional.of(claimed), Optional.empty(), 0).needsAWait()).isFalse();
         assertThat(PrimaryWait.of(Optional.of(claimed), Optional.of(live), 1).needsAWait()).isFalse();
+    }
+
+    @Test
+    void leavesWakesUnheardInAnOpenSessionWithoutALiveStreamWhetherOrNotWorkIsInFlight() {
+        PrimarySession claimed = PrimarySession.started(UUID.randomUUID(), null, START).claimed(START);
+        WakeStream live = new WakeStream(UUID.randomUUID(), claimed.id(), new SessionProcess(4242, 9L), true, START);
+
+        assertThat(PrimaryWait.of(Optional.of(claimed), Optional.empty(), 0).leavesWakesUnheard()).isTrue();
+        assertThat(PrimaryWait.of(Optional.of(claimed), Optional.empty(), 1).leavesWakesUnheard()).isTrue();
+        assertThat(PrimaryWait.of(Optional.of(claimed), Optional.of(live), 0).leavesWakesUnheard()).isFalse();
+        assertThat(PrimaryWait.of(Optional.empty(), Optional.empty(), 1).leavesWakesUnheard()).isTrue();
+        assertThat(PrimaryWait.of(Optional.empty(), Optional.empty(), 0).leavesWakesUnheard()).isFalse();
     }
 
     private static PrimaryTurn heldThrice(PrimaryTurn turn) {

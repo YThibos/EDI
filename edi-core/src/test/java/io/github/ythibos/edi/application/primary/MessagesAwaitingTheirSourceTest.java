@@ -198,7 +198,7 @@ class MessagesAwaitingTheirSourceTest {
     @Test
     void startsTheTurnOfAMessageThatJoinedARunningTurnAfreshWhenItSettlesAsTyped() {
         home.primaryHooks().promptSubmitted(STANDBY, new PromptId("p1"), "Check the build.", TRANSCRIPT);
-        home.primarySessionStore().get(STANDBY).ifPresent(session -> home.primarySessionStore().save(session.stopHeld(TurnEnd.LAYS_OUT_THE_REPLY, new Reply("The old answer."))));
+        home.primarySessionStore().get(STANDBY).ifPresent(session -> home.primarySessionStore().save(session.stopHeld(TurnEnd.LAYS_OUT_THE_REPLY, new Reply("The old answer."), home.clock().now())));
         home.clock().advance(Duration.ofSeconds(5));
         home.runtime().transcriptRecordsTheNextPromptAs(RecordedSource.NOT_YET_WRITTEN);
         home.primaryHooks().promptSubmitted(STANDBY, new PromptId("p1"), WORDS, TRANSCRIPT);
