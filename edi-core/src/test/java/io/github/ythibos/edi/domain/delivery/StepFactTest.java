@@ -92,14 +92,17 @@ class StepFactTest {
             "`installed fit-lamp`", "Met once: `installed fit-lamp", "Met once installed fit-lamp.", "Met once - `lamp status`.", "Met-once: `lamp status`.",
             "Met once the lamp burns.",
             "`Met once: installed fit-lamp`.", "`` Met once: `installed fit-lamp`. ``", "`Met once:` `installed fit-lamp`.", "`Met once`: lamp status.",
-            "**Met once:** `installed fit-lamp`.", "Met `once`: lamp status.", "met_once: lamp status.", "Metonce: lamp status."})
+            "**Met once:** `installed fit-lamp`.", "Met `once`: lamp status.", "met_once: lamp status.", "Metonce: lamp status.",
+            "_Met once: installed fit-lamp_.", "__Met once:__ `lamp status`.", "_Met once_: lamp status.", "~~Met~~ *once* lamp status.",
+            "The two crews met once in May.", "Done once: `story fit-lamp`."})
     void refusesAFactWhoseMarkerIsMiswrittenRatherThanLeaveItUnread(String closing) {
         assertThat(StepNeedRules.gapsOf(1, WrittenStep.of("Word (server): Turn the lamp on for the night crew. " + closing, List.of())))
                 .singleElement().extracting(StepGap::breaks).isEqualTo("names a fact otherwise than in one `Met once:` at its end");
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"Ask the two crews that met in May for the tide table once more.", "Ask the harbour team to merge `merged-tides` into the table."})
+    @ValueSource(strings = {"Ask the two crews that met in May for the tide table once more.", "Ask the harbour team to merge `merged-tides` into the table.",
+            "Ask the harbour team for the tide table they met onceover with.", "Ask the harbour team for the lamp, done when installed fit-lamp."})
     void leavesAStepThatNamesNoFactAlone(String act) {
         assertThat(StepNeedRules.gapsOf(1, WrittenStep.of("Word (another team): " + act, List.of()))).isEmpty();
     }
