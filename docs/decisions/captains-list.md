@@ -49,7 +49,7 @@ What closes an ask follows from his last answer, and every other way is refused 
 | "Not now" | refused | closes it | taken | leaves it |
 
 So an act he allowed closes only with its evidence, and one "Do it" allows one try.
-The ask's own tick is the captain's on the page, or `edi tick` with his message cited that he did it himself, kept with the tick as for every step; a "do it" he says in the chat is pressed on the page.
+The ask's own tick is the captain's on the page, which offers it once he said "I do it myself", or, in every row but "Do it", `edi tick` with his message cited that he did it himself, kept with the tick as for every step; a "do it" he says in the chat is pressed on the page.
 A ticket's quiet line for nothing open is not shown while an ask of that ticket is on the list, so the page never says both that nothing is his and that something is.
 A box that holds a stop shows, folded under its slices, what was proven before the merge, per slice and with nothing to tick, as the listing recorded it from the note at the merge.
 Each step's wording reaches the page as pieces, `StepText` reading its code spans and links and `StepTextPresenter` giving each the address it opens from the captain's browser: a link to `#<heading>` opens that section of the note on the task panel's report tab, by the anchor `NoteHeadings` gives every heading of the note for the served page and the step rule alike, a relative link the repository's file on the forge at the commit the delivery landed as (`TaskLinks.filesAsLanded`), a link to an absolute path inside the task's directory that file from the console, and any other path on the machine, linked or in a code span, shows as code with a "copy as address" button.
