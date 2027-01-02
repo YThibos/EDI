@@ -34,7 +34,7 @@ The worker's copy is `copies/<project>/<task-id>` in the workers' root ([configu
 A worker looks at a page in the headless browser the core names in its environment: `EDI_BROWSER` holds its path, and `chrome-devtools-axi` uses it as it is, in a session of the worker's own ([workers-browser](decisions/workers-browser.md)).
 EDI takes `google-chrome`, `google-chrome-stable` or `chromium` from the `PATH`, then the newest Chrome that Puppeteer fetched into `~/.cache`, and then the newest that Playwright fetched there.
 `edi health` says so when there is none or it does not start, with the browser's own complaint; on Ubuntu 24.04 the packages `libnspr4`, `libnss3` and `libasound2t64` hold the libraries a fetched Chrome usually misses.
-A ship's brief asks for screenshots in the request when a person can see the change; posting them needs a `gh` or `glab` whose comment command has `--attach`, which gh 2.108.0 and glab 1.141.0 have and gh 2.96.0 and glab 1.106.0 have not.
+When a person can see the change, a ship's brief asks the worker to keep screenshots of it in the task directory and to name them in the delivery note; no worker posts a picture, since it holds no login to the forge.
 
 ## Reporting and steering
 

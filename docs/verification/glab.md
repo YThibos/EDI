@@ -14,6 +14,6 @@ Nor are the reads of `edi forge`, `glab issue view` and `glab api --method GET`,
 | `glab mr view <iid> -R <url> -F json` | Prints one object with the same fields. |
 | `glab api user --hostname <host>` | Prints the logged-in user, whose `username` the adapter compares with the bound account. |
 | `-R <full URL>` | Accepted, so a call never depends on the directory it runs in. |
-| `glab mr note create <iid> --resolvable=false --attach <file>` | A worker's command and none of EDI's own calls: the help of glab 1.141.0 lists both options; read there on 02/01/2027 and not run live, glab 1.106.0 has no `--attach`, so the command needs a newer one. |
+| `glab mr note create <iid> --resolvable=false --attach <file>` | Neither EDI nor a worker runs it: the help of glab 1.141.0 lists both options; read there on 02/01/2027 and not run live, glab 1.106.0 has no `--attach`, so the command needs a newer one. |
 
 EDI's adapter is `adapter.forge.GitLabForge` ([forge-adapters](../decisions/forge-adapters.md)).

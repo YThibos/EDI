@@ -15,7 +15,8 @@ A core started by hand for a look also reaches for the captain's browser, the wo
 `WorkersBrowser` finds the browser: `google-chrome`, `google-chrome-stable` or `chromium` on the core's `PATH` (`edi.machine.path`), then the newest whole Chrome that Puppeteer fetched into the user's cache, and then the newest that Playwright fetched there (`FetchedBrowsers`, `edi.workers.browser-caches`).
 `LaunchWorker` names it in every worker's environment as `EDI_BROWSER`, and to `chrome-devtools-axi` as its executable, with a session named after the task and a stop after thirty minutes without a command; a machine without a browser launches its workers without these variables.
 `edi health` asks `GET /api/workers/browser`, which starts that same browser once, headless, on an empty page (`Program.CHROME`, owned by `adapter.browser`), and prints a line only when there is none or it does not start, with the browser's own first complaint, such as the library it misses; its exit code does not change.
-The brief of a ship that is delivered by a request asks the worker to look at a change a person can see in that browser, with invented data only, and to put screenshots in the request as a comment once EDI has published it, with the forge client's own `--attach` and only while that client is logged in as the project's bound account ([worker-brief](worker-brief.md), [forge-adapters](forge-adapters.md)).
+The brief of a ship that is delivered by a request asks the worker to look at a change a person can see in that browser, with invented data only, to keep screenshots of it in the task directory and to name their files in the delivery note ([worker-brief](worker-brief.md)).
+No worker posts a picture, since a worker holds no login to the forge ([worker-user](worker-user.md)).
 
 `ops/throwaway-console.mjs <directory>` starts the core built in the checkout, or the one `--core` names, in a home it makes inside that directory, and prints a link that signs in to its console once.
 It uses only the launch key of the home it made, which it never prints, and it reads no home from its environment, so it cannot be pointed at the real one.
@@ -30,7 +31,7 @@ Puppeteer names a release by its Chrome version and Playwright by a revision of 
 Starting it is the only check that proves its libraries are there, and checking the very browser the workers are given keeps `edi health` honest.
 A worker that never needs the key needs no exception in the guard, and an exception for files in a worker's own places would let a copied state directory be read.
 One script that closes off the captain's browser, tmux server and logins is safer than each worker remembering to.
-A comment survives the next publication, which replaces the request's description ([validation-publish](validation-publish.md)).
+The delivery note names the pictures, so whoever reads the request knows what was looked at and which file shows it.
 
 ## Alternatives rejected
 
@@ -40,13 +41,14 @@ A comment survives the next publication, which replaces the request's descriptio
 - `PUPPETEER_EXECUTABLE_PATH` or `CHROME_BIN` in the worker's environment - a project's own tests would run on another browser than the one they pin.
 - A setting in the machine profile that names the browser - nothing needs it while the usual places hold one.
 - The bound account's token in the worker's command, as EDI's own calls carry it - the guard keeps every forge token from a worker.
-- EDI uploading the pictures with the request - the publish check cannot read a picture, and the worker can attach it itself.
+- A login for the worker, so that it posts the pictures itself - a worker keeps no forge access ([worker-user](worker-user.md)).
+- EDI posting the pictures in the same change - the publish check cannot read a picture, so the core posting one is an item of its own.
 
 ## Consequences
 
 - Good: a worker proves how a page looks before its done, instead of leaving the look to the captain.
 - Good: two workers never share a browser session, and a browser left open stops by itself.
-- Bad: on a machine whose forge client is logged in as another account, the pictures stay in the task directory.
+- Bad: no picture reaches the request, so a reader opens it from the task directory.
 - Bad: nothing checks what a picture shows, so the brief asks for invented data only.
 - Bad: a script is beyond what the guard reads, so a worker could still write one that reads a key; the boundary for that is the separate worker user ([worker-user](worker-user.md)).
 - Bad: once workers run as another user, the browsers in the person's cache are out of their reach, and one must be installed for every user.
@@ -59,3 +61,4 @@ When workers launch as the worker user, or a worker needs a browser other than C
 
 - 23/12/2026: research found that 20 reports named a browser that would not start or a page that went unseen, and the captain chose to install the three missing system packages (EDI-458).
 - 02/01/2027: with the packages installed, workers were given the browser, the throwaway console and the request for screenshots, and `edi health` says when no browser starts (EDI-458).
+- 02/01/2027: a worker holds no forge login, so it keeps its screenshots in the task directory and names them in the delivery note, as the captain chose, with the core posting them left to an item of its own (EDI-318).
