@@ -94,6 +94,7 @@ class TmuxClaudeRuntimeTest {
         home = new EdiHome(directory.resolve("home"));
         workersRoot = TestHome.workersRootIn(home);
         worktree = Files.createDirectories(workersRoot.copies().resolve("harness/fit-lamp"));
+        Files.createDirectories(workersRoot.taskDirectory(new TaskId("fit-lamp")));
         claudeCodesHome = Files.createDirectories(directory.resolve("claude-home"));
         Files.writeString(claudeCodesHome.resolve(".claude.json"), "{\"numStartups\": 3, \"projects\": {\"/elsewhere\": {\"allowedTools\": []}}}");
         executable(directory.resolve("claude"), RECORDING_CLAUDE);
@@ -133,9 +134,9 @@ class TmuxClaudeRuntimeTest {
                     .isEqualTo("'" + PrivateTmuxServer.STAND_IN_EDI + "' hook pre-tool-use");
             assertThat(PosixFilePermissions.toString(Files.getPosixFilePermissions(settings))).isEqualTo("rw-------");
             JsonNode claudeConfig = new JsonMapper().readTree(Files.readString(claudeCodesHome.resolve(".claude.json")));
-            assertThat(claudeConfig.path("projects").path(worktree.toString()).path("hasTrustDialogAccepted").asBoolean()).isTrue();
+            assertThat(claudeConfig.path("projects").propertyNames())
+                    .containsExactlyInAnyOrder("/elsewhere", worktree.toString(), workersRoot.taskDirectory(new TaskId("fit-lamp")).toString());
             assertThat(claudeConfig.path("numStartups").asInt()).isEqualTo(3);
-            assertThat(claudeConfig.path("projects").has("/elsewhere")).isTrue();
 
             runtime.close(window);
             assertThat(runtime.isRunning(window)).isFalse();
@@ -202,6 +203,7 @@ class TmuxClaudeRuntimeTest {
         Files.writeString(secondLogin.resolve(".claude.json"), "{\"hasCompletedOnboarding\": true}");
         Path gardenClone = Files.createDirectories(home.root().resolve("projects/garden"));
         Path gardenCopy = Files.createDirectories(workersRoot.copies().resolve("garden/paint-buoy"));
+        Files.createDirectories(workersRoot.taskDirectory(new TaskId("paint-buoy")));
         try (PrivateTmuxServer server = PrivateTmuxServer.startedWith(processes, Map.of("CLAUDE_CONFIG_DIR", "/the/servers/login"))) {
             TmuxClaudeRuntime runtime = server.runtime(claudeCodesHome, directory.resolve("claude").toString(), mise());
 
@@ -228,7 +230,7 @@ class TmuxClaudeRuntimeTest {
             assertThatThrownBy(() -> runtime.launch(launchOn(new Login(new LoginName("empty"), emptyLogin), WorkerId.first(new TaskId("fit-lamp")), worktree,
                     projectClone())))
                     .isInstanceOf(Refusal.class).hasMessage("The Claude login empty has no global configuration " + emptyLogin.resolve(".claude.json")
-                            + " to record its trust in " + worktree + ".");
+                            + " to record its trust in " + worktree + " and " + workersRoot.taskDirectory(new TaskId("fit-lamp")) + ".");
         }
     }
 

@@ -112,6 +112,7 @@ import io.github.ythibos.edi.domain.event.DomainEvent.ValidationPassed;
 import io.github.ythibos.edi.domain.event.DomainEvent.ValidationStarted;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkBooked;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkDiscarded;
+import io.github.ythibos.edi.domain.event.DomainEvent.WorkerAskedToTrust;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerBusyTooLong;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerDied;
 import io.github.ythibos.edi.domain.event.DomainEvent.WorkerLaunchFailed;
@@ -148,6 +149,7 @@ public final class WakeRule {
         return switch (event) {
             case StatusReported reported -> statusWake(reported);
             case WorkerLaunchFailed failed -> wake(WakeKind.LAUNCH_FAILED, failed, failed.worker(), failed.pane().word());
+            case WorkerAskedToTrust asked -> wake(WakeKind.ASKED_TO_TRUST, asked, asked.worker(), asked.directory());
             case DeferredLaunchFailed failed -> wake(WakeKind.DEFERRED_LAUNCH_FAILED, failed, null, failed.because());
             case UsageLimitReached reached -> Optional.of(new Wake(WakeKind.USAGE_LIMIT, reached.task(), reached.worker(),
                     reached.limit().name(), reached.limit().resetsAt()));
