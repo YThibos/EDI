@@ -13,9 +13,11 @@ import io.github.ythibos.edi.adapter.home.MachineProfile;
 import io.github.ythibos.edi.adapter.home.WorkersRoot;
 import io.github.ythibos.edi.adapter.registry.ProjectEntry;
 import io.github.ythibos.edi.application.brief.BriefFacts;
+import io.github.ythibos.edi.application.delivery.CriteriaOfTheItem;
 import io.github.ythibos.edi.application.delivery.StepsAfterLanding;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.domain.Refusal;
+import io.github.ythibos.edi.domain.delivery.NumberedCriteria;
 import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
 import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.rule.Rule;
@@ -32,22 +34,28 @@ public class GatherBriefFacts {
     private final ResearchBeforeImplementation research;
     private final WorkerRuntime runtime;
     private final StepsAfterLanding steps;
+    private final CriteriaOfTheItem criteria;
 
     public GatherBriefFacts(EdiHome home, WorkersRoot workersRoot, MachineProfile machine, ResearchBeforeImplementation research,
-            WorkerRuntime runtime, StepsAfterLanding steps) {
+            WorkerRuntime runtime, StepsAfterLanding steps, CriteriaOfTheItem criteria) {
         this.home = home;
         this.workersRoot = workersRoot;
         this.machine = machine;
         this.research = research;
         this.runtime = runtime;
         this.steps = steps;
+        this.criteria = criteria;
     }
 
     public BriefFacts factsFor(Task task, ProjectEntry project, Dispatch dispatch, ChosenRoute route, WorkerId worker) {
         return new BriefFacts(task, worker, project, dispatch, route, baseOf(task, project), workersRoot.copyOf(project.project().name(), task.id()),
                 workersRoot.taskDirectory(task.id()), runtime.socket(), craftRulesFor(project), research.planFor(task.id()).orElse(null),
                 machine.time().requireWorkedLine(), steps.openBesideTheWalkThroughOf(task.id()), steps.openStopsBeside(task.id()),
-                machine.walkThroughLimit());
+                machine.walkThroughLimit(), NumberedCriteria.NONE);
+    }
+
+    public BriefFacts withTheCriteriaOfItsItem(BriefFacts facts) {
+        return facts.askingToAccountFor(criteria.builtByOrNoneWhileUnread(facts.task(), facts.project(), facts.dispatch()));
     }
 
     private static BaseBranch baseOf(Task task, ProjectEntry project) {

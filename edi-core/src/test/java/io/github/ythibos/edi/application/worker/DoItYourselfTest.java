@@ -42,6 +42,7 @@ import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.PromptId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.project.ProjectName;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.status.StatusState;
 import io.github.ythibos.edi.domain.task.ChangeCause;
 import io.github.ythibos.edi.domain.task.TaskId;
@@ -328,6 +329,23 @@ class DoItYourselfTest {
         TakenTask taken = taken(session, LAMP);
 
         assertThat(guarded(new ToolCall("Write", null, taken.copy().resolve("lamp.txt").toString(), taken.copy()), session)).isEqualTo(HookAnswer.PROCEED);
+    }
+
+    @Test
+    void holdsATaskThePrimaryFinishesAgainstTheCriteriaOfItsItemToo() throws IOException {
+        home.forge().holdsTheIssueKeyed(WorkKey.parse("HRN-3"), "## Acceptance criteria\n\n1. The lamp lights.\n");
+        CallingSession session = primarySessionIn("Fit the lamp yourself, EDI.");
+        saidToDoItself(session, LAMP, 1);
+        TakenTask taken = taken(session, LAMP);
+
+        assertThatThrownBy(() -> finished(taken)).isInstanceOf(Refusal.class).hasMessageContaining("has no line for criterion 1 of the item");
+
+        Files.writeString(taken.taskDirectory().resolve("report.md"), "## Acceptance criteria\n\n1. Not met: the bulb is broken\n");
+        home.finishTaskItself().finish(TaskReference.parse(LAMP.value()), Actor.PRIMARY);
+
+        assertThat(home.tasks().get(LAMP).stage()).isEqualTo(TaskStage.DELIVERED);
+        assertThat(home.decisions().everyOneOfTask(LAMP)).singleElement()
+                .satisfies(decision -> assertThat(decision.card().context()).contains("the bulb is broken"));
     }
 
     @Test
