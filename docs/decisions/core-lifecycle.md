@@ -37,7 +37,7 @@ A worker's validation of record is its task's run of record ([task-lifecycle](ta
 `ShowTheVisor` also keeps the state it shows in memory and publishes `VisorChanged` when it changes, so the console's bridge view shows the state the terminal shows ([console](console.md)); the speaking state and an expression are for the terminal alone and are never published.
 
 While EDI speaks the word is `speaking`, over the question too, since a speech is short and the question is back as soon as it ends (`SpeakingOnTheVisor`).
-EDI speaks while the last known state of the speech program is `SPEAKING`, which begins when the program takes a text, so the word can come a moment before the first sound ([speech](speech.md)).
+EDI speaks while the last known state of the speech program is `SPEAKING`, which begins when the program takes a text, so the word comes before the first sound by the time the first sentence takes to prepare, and never by more than the machine's `staleAfter`, when the text is dropped ([speech](speech.md)).
 Every change of that state shows the visor again, and however the speech ends, spoken out, stopped, dropped or failed, the word names the state that holds then, a question raised meanwhile included.
 The word is `speaking` only when the machine profile names a picture for it and that picture is there; otherwise it stays what it would be without a speech, and so does the picture of the terminal.
 
