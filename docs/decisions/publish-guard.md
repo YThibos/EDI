@@ -60,7 +60,7 @@ A finding names its place, `the title`, `the description` or `line 3 of the desc
 `gitleaks dir` skips, without a word, a file whose first 100,000 bytes match the signature of a binary file or an archive, such as `%PDF` or `BZh` at the start, `ustar` at byte 257 or `CD001` at byte 32,769, and a file whose path is on its allowlist.
 So every text the guard hands to `gitleaks dir`, a request's title and description and a build's strings ([ci-build-hand-out](ci-build-hand-out.md)) alike, is scanned in full between an opening and an end mark of 1,000 bytes together (`ScannedText`), which the 100,000 bytes gitleaks reads whole include:
 
-- the opening, one line of `#`, takes the first bytes, so every signature but the one at byte 32,769 finds the opening and never the text;
+- the opening, one line of `#`, takes the first bytes, so every signature but the one at byte 32,769 finds the opening and never the text; `GitleaksTest` proves it with a key behind each signature a text can open with, which leaves out those whose bytes are no valid UTF-8, such as gzip's (`SkippedSignature`);
 - the end mark is a line that a rule of the guard's own finds, so the report itself proves that gitleaks read the file, and a text whose end mark is not reported is refused as not scanned, naming the part or the strings and the reason (`TextScan`), whatever made gitleaks skip it.
 
 The scan of a text ignores a `gitleaks:allow` comment, as the push scan does.

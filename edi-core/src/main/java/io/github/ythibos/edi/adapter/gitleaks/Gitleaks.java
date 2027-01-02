@@ -39,7 +39,8 @@ public class Gitleaks {
     private static final String TEXT_RULES = STANDARD_RULES_ONLY + ScannedText.END_OF_TEXT_RULE;
     private static final String TOO_LONG_TO_SCAN = String.format(
             Locale.ROOT, "longer than the %,d bytes the scan reads whole, so too long to scan for secrets; shorten it", ScannedText.LONGEST);
-    private static final String SKIPPED = "not scanned for secrets, since gitleaks skipped it as it skips a binary file or an archive";
+    private static final String SKIPPED =
+            "not scanned for secrets, since gitleaks skipped it, as it skips a binary file, an archive and any file in a directory on its allowlist";
 
     private final ExternalPrograms programs;
     private final JsonMapper json;

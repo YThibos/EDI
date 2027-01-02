@@ -24,6 +24,10 @@ enum SkippedSignature {
     COMPRESSED_FLASH("CWS"),
     CHROME_EXTENSION("Cr24"),
     EMBEDDED_FONT("-".repeat(8) + "\2\0\1" + "-".repeat(23) + "LP"),
+    WEB_FONT("wOFF\0\1\0\0"),
+    SECOND_WEB_FONT("wOF2\0\1\0\0"),
+    TRUETYPE_FONT("\0\1\0\0\0"),
+    OPENTYPE_FONT("OTTO\0"),
     NES_GAME("NES\u001a"),
     SQLITE_DATABASE("SQLi"),
     MEDICAL_IMAGE("-".repeat(128) + "DICM");

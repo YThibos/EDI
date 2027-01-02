@@ -42,7 +42,7 @@ class GitleaksTest {
     private static final int FIRST_CUT = FIRST_CHUNK_OF_A_FILE + LOOK_AHEAD_FOR_A_BLANK_LINE;
     private static final String SETTING = "cloud.key=";
     private static final String SKIPPED_BY_GITLEAKS =
-            "not scanned for secrets, since gitleaks skipped it as it skips a binary file or an archive";
+            "not scanned for secrets, since gitleaks skipped it, as it skips a binary file, an archive and any file in a directory on its allowlist";
     private static final String PUT_WHERE_AN_ISO_IMAGE_IS_SIGNED = "-".repeat(32_769 - ScannedText.OPENING.length()) + "CD001 ";
     private static final String FOUND_BY_GITLEAKS = "gitleaks rule aws-access-token";
     private static final String PROSE = "The change keeps every line of this description in plain prose.\n";
