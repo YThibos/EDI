@@ -146,9 +146,9 @@ class ReviewersTest {
 
     @Test
     void leavesTheAccountOutOfTheReviewOfAnItemWithoutNumberedCriteriaOrWhoseIssueCannotBeRead() throws IOException {
-        home.forge().answersNoIssues();
         WorkerFixtures.harnessWith(home).queueingValidationsByHand();
         WorkerFixtures.dispatchedShip(home, LAMP.value(), "HRN-3");
+        home.forge().answersNoIssues();
         validates(LAMP, committed(LAMP, "lamp.txt", "brass\n", "HRN-3 Fit the lamp"));
 
         home.reviewerLaunches().launchTheNextInTurn().orElseThrow();
