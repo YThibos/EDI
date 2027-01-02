@@ -20,6 +20,10 @@ public record StepAfterLanding(TaskId task, int number, WrittenStep written, Tas
         return written.kind().isAStop();
     }
 
+    public boolean asksForTheCaptainsWord() {
+        return written.kind().asksForTheCaptainsWord();
+    }
+
     public boolean isKeptBy(WrittenStep step) {
         return step.kind().isAStop() && written.asksTheSameAs(step);
     }

@@ -17,6 +17,7 @@ const OUTCOME_WORDS: Record<StepCheck['outcome'], string> = {
 })
 export class StepEvidence {
   readonly check = input.required<StepCheck>();
+  readonly asksYourWord = input(false);
   readonly zone = input.required<string>();
   readonly generated = input.required<string>();
 

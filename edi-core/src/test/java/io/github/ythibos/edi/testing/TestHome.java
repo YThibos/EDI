@@ -108,6 +108,7 @@ import io.github.ythibos.edi.application.decision.DecisionRoundQuery;
 import io.github.ythibos.edi.application.decision.OvertakenDecisions;
 import io.github.ythibos.edi.application.decision.RaiseDecision;
 import io.github.ythibos.edi.application.decision.UndeliveredAnswersQuery;
+import io.github.ythibos.edi.application.delivery.AnswerAnAsk;
 import io.github.ythibos.edi.application.delivery.BaseMoves;
 import io.github.ythibos.edi.application.delivery.CaptainCheckouts;
 import io.github.ythibos.edi.application.delivery.CleanUpTask;
@@ -1607,6 +1608,10 @@ public final class TestHome {
 
     public CheckSteps checkSteps() {
         return new CheckSteps(stepsAfterLanding(), events, clock, transaction);
+    }
+
+    public AnswerAnAsk answerAnAsk() {
+        return new AnswerAnAsk(stepsAfterLanding(), events, clock, transaction);
     }
 
     public TickACall tickACall() {

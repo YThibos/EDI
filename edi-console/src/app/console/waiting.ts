@@ -6,7 +6,7 @@ export interface BoxOfSteps {
 }
 
 export function waitingOn(sitrep: Sitrep | null): number {
-  return sitrep ? cardsOffTheBoards(sitrep).length + sitrep.boards.length + sitrep.reviews.length + boxesOf(sitrep).length : 0;
+  return sitrep ? cardsOffTheBoards(sitrep).length + sitrep.boards.length + sitrep.reviews.length + boxesOf(sitrep).length + sitrep.asks.length : 0;
 }
 
 export function stepsOpenIn(sitrep: Sitrep | null): number {
