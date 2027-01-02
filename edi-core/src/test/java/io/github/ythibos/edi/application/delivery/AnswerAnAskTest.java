@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.EnumSource;
 
 import io.github.ythibos.edi.adapter.store.WakeStore.QueuedWake;
 import io.github.ythibos.edi.domain.Refusal;
@@ -211,6 +212,66 @@ class AnswerAnAskTest {
 
         answer(FOLDER, AnswerToAnAsk.MYSELF);
         assertThat(page().asks().getFirst().step().check()).isEqualTo(found);
+    }
+
+    private enum HowItStands {
+        NOT_ANSWERED, FAILED, NOT_CHECKED, PUT_BACK, DO_IT, MYSELF, NOT_NOW
+    }
+
+    @ParameterizedTest
+    @EnumSource(HowItStands.class)
+    void closesAnActHeAllowedOnlyWithItsEvidenceAndAnyOtherAskOnlyWithItsOwnTick(HowItStands standing) {
+        home.tickACall().tick(LOOK, Actor.CAPTAIN, "");
+        bring(FOLDER, standing);
+        boolean allowed = standing == HowItStands.DO_IT;
+
+        assertThatThrownBy(() -> home.tickACall().tick(CallKey.parse("steps:fit-lamp"), Actor.PRIMARY, "I saw it")).isInstanceOf(Refusal.class);
+        assertThat(isRefused(() -> home.checkSteps().notChecked(FOLDER, "The disk is full.", Actor.PRIMARY))).isEqualTo(!allowed);
+        bring(FOLDER, standing);
+        assertThat(isRefused(() -> home.checkSteps().checked(FOLDER, "ls /data", "tides", "failed", Actor.PRIMARY))).isEqualTo(!allowed);
+        bring(FOLDER, standing);
+        assertThat(isRefused(() -> home.tickACall().tick(FOLDER, Actor.PRIMARY, "I made it"))).isEqualTo(allowed);
+        assertThat(isRefused(() -> home.checkSteps().checked(FOLDER, "ls /data", "tides", "passed", Actor.PRIMARY))).isEqualTo(!allowed);
+        assertThat(checkedForYou()).hasSize(allowed ? 1 : 0);
+        assertThat(asksOnTheList()).containsExactly("step:fit-lamp:3");
+    }
+
+    private void bring(CallKey.OfAStep ask, HowItStands standing) {
+        if (home.stepsAfterLanding().asksToCarryOut().isEmpty() && standing != HowItStands.NOT_ANSWERED) {
+            answer(ask, AnswerToAnAsk.DO_IT);
+        }
+        switch (standing) {
+            case NOT_ANSWERED, DO_IT -> { }
+            case FAILED -> home.checkSteps().checked(ask, "ls /data", "no such folder", "failed", Actor.PRIMARY);
+            case NOT_CHECKED -> home.checkSteps().notChecked(ask, "The disk is full.", Actor.PRIMARY);
+            case PUT_BACK -> {
+                home.checkSteps().checked(ask, "ls /data", "tides", "passed", Actor.PRIMARY);
+                home.checkSteps().putBack(ask, Actor.CAPTAIN);
+            }
+            case MYSELF, NOT_NOW -> {
+                home.checkSteps().notChecked(ask, "The disk is full.", Actor.PRIMARY);
+                answer(ask, AnswerToAnAsk.valueOf(standing.name()));
+            }
+        }
+    }
+
+    private static boolean isRefused(Runnable act) {
+        try {
+            act.run();
+            return false;
+        } catch (Refusal refused) {
+            return true;
+        }
+    }
+
+    @Test
+    void namesTheWayToCloseAnActHeAllowedWhenAPrimaryTicksIt() {
+        answer(FOLDER, AnswerToAnAsk.DO_IT);
+
+        assertThatThrownBy(() -> home.tickACall().tick(FOLDER, Actor.PRIMARY, "Do it"))
+                .isInstanceOfSatisfying(Refusal.class, refusal -> assertThat(refusal.rule()).isEqualTo(Rule.STEPS_AFTER_LANDING))
+                .hasMessage("The captain said do it to step:fit-lamp:2, so it is the primary's to do and no tick closes it: edi step checked step:fit-lamp:2 closes it"
+                        + " with its evidence, and edi step not-checked step:fit-lamp:2 brings the ask back when the act could not be done.");
     }
 
     @Test

@@ -228,6 +228,7 @@ public class StepsAfterLanding {
     public void close(TaskId task, int number, String verbatim, Actor actor) {
         transaction.executeWithoutResult(_ -> {
             refuseACheckOfThePrimary(task, number);
+            refuseAnActOnHisWord(new CallKey.OfAStep(task, number));
             requireOpen(task, number);
             events.record(new StepAfterLandingClosed(task, number, verbatim), actor, clock.now());
         });
@@ -237,6 +238,13 @@ public class StepsAfterLanding {
         openForThePrimaryOf(task).stream().filter(step -> step.number() == number).findFirst().ifPresent(check -> {
             throw new Refusal(Rule.STEPS_AFTER_LANDING, check.call() + " is a check of the primary's, so only edi step checked " + check.call()
                     + " with its evidence ticks it.");
+        });
+    }
+
+    private void refuseAnActOnHisWord(CallKey.OfAStep call) {
+        openAsk(call).filter(OpenAsk::isToBeCarriedOut).ifPresent(ask -> {
+            throw new Refusal(Rule.STEPS_AFTER_LANDING, "The captain said do it to " + call + ", so it is the primary's to do and no tick closes it: edi step checked "
+                    + call + " closes it with its evidence, and edi step not-checked " + call + " brings the ask back when the act could not be done.");
         });
     }
 
