@@ -48,7 +48,7 @@ public record DispatchRules(List<ProjectOverride> projectOverrides, List<Dispatc
     public ChosenRoute routeFor(List<ProjectName> projects, CategoryId category, TaskSize size, TaskPriority priority, CaptainOverride captainsOverride) {
         ChosenRoute categoryRoute = categoryEntryFor(category, size).chosenFor(size);
         if (captainsOverride != null) {
-            return captainsOverride.chosen();
+            return urgentLiftFor(category, priority, captainsOverride).orElseGet(captainsOverride::chosen);
         }
         return urgentRouteFor(category, priority).map(urgent -> urgent.chosenFor(category))
                 .or(() -> projectOverrideFor(projects, category, size).map(override -> override.chosenFor(category, size)))
@@ -192,6 +192,12 @@ public record DispatchRules(List<ProjectOverride> projectOverrides, List<Dispatc
 
     private String categoryNames() {
         return categories.stream().map(category -> category.id().value()).distinct().collect(Collectors.joining(", "));
+    }
+
+    private Optional<ChosenRoute> urgentLiftFor(CategoryId category, TaskPriority priority, CaptainOverride captainsOverride) {
+        return urgentRouteFor(category, priority)
+                .filter(_ -> captainsOverride.namesOnlyAnEffort())
+                .map(urgent -> urgent.chosenFor(category, captainsOverride));
     }
 
     private Optional<UrgentRoute> urgentRouteFor(CategoryId category, TaskPriority priority) {

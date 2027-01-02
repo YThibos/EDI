@@ -168,7 +168,7 @@ public final class WakeRule {
             case LostInOutage lost -> wake(WakeKind.LOST_IN_OUTAGE, lost, lost.worker(), lost.number() + ": " + lost.cause().sentence());
             case WorkerStale stale -> Optional.of(new Wake(WakeKind.WORKER_STALE, stale.task(), stale.worker(), "", stale.quietSince()));
             case WorkerBusyTooLong busy -> Optional.of(new Wake(WakeKind.BUSY_TOO_LONG, busy.task(), busy.worker(), "", busy.busySince()));
-            case UrgentOnASmallerModel below -> wake(WakeKind.URGENT_ON_A_SMALLER_MODEL, below, below.worker(),
+            case UrgentOnASmallerModel below -> wake(kindOf(below), below, below.worker(),
                     below.runsOn() + ", below " + below.urgent());
             case HeavyRunsAtOnce atOnce -> wake(WakeKind.HEAVY_RUNS_AT_ONCE, atOnce, atOnce.worker(), runsOf(atOnce));
             case DeclaredWaitEnded ended -> Optional.of(new Wake(WakeKind.WAIT_ENDED, ended.task(), ended.worker(),
@@ -226,6 +226,10 @@ public final class WakeRule {
 
     private static Optional<Wake> errorStopWake(DomainEvent event, WorkerId worker, ErrorStop stop) {
         return Optional.of(new Wake(WakeKind.STOPPED_ON_AN_ERROR, event.task(), worker, stop.error(), stop.endedAt()));
+    }
+
+    private static WakeKind kindOf(UrgentOnASmallerModel below) {
+        return below.heldByAnOverride() ? WakeKind.URGENT_ON_AN_OVERRIDE_TO_A_SMALLER_MODEL : WakeKind.URGENT_ON_A_SMALLER_MODEL;
     }
 
     private static WakeKind stopMissedKindOf(WorkerStopMissed missed) {

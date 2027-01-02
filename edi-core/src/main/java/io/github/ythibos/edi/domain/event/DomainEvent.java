@@ -188,7 +188,7 @@ public sealed interface DomainEvent {
     record WorkerStale(TaskId task, WorkerId worker, Instant quietSince) implements DomainEvent {
     }
 
-    record UrgentOnASmallerModel(TaskId task, WorkerId worker, Route runsOn, Route urgent) implements DomainEvent {
+    record UrgentOnASmallerModel(TaskId task, WorkerId worker, Route runsOn, Route urgent, boolean heldByAnOverride) implements DomainEvent {
     }
 
     record WorkerBusyTooLong(TaskId task, WorkerId worker, Instant busySince) implements DomainEvent {

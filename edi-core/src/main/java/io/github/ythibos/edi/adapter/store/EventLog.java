@@ -483,7 +483,8 @@ public class EventLog {
             case WorkerDied died -> payload.put("worker", died.worker().toString()).put("cause", died.cause().word());
             case WorkerStale stale -> payload.put("worker", stale.worker().toString()).put("quietSince", Columns.text(stale.quietSince()));
             case UrgentOnASmallerModel below -> payload.put("worker", below.worker().toString())
-                    .put("runsOn", below.runsOn().toString()).put("urgent", below.urgent().toString());
+                    .put("runsOn", below.runsOn().toString()).put("urgent", below.urgent().toString())
+                    .put("heldByAnOverride", below.heldByAnOverride());
             case WorkerBusyTooLong busy -> payload.put("worker", busy.worker().toString()).put("busySince", Columns.text(busy.busySince()));
             case HeavyRunsAtOnce atOnce -> withEach(payload.put("worker", atOnce.worker().toString()).put("run", atOnce.run().words()), "beside",
                     atOnce.beside().stream().map(other -> other.worker() + " " + other.run().words()).toList());

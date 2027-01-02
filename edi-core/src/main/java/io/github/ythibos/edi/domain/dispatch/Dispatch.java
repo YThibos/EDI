@@ -35,6 +35,10 @@ public record Dispatch(
         return new Dispatch(task, category, branch, spec, expectedChange, captainsOverride, at, null);
     }
 
+    public boolean isHeldToAModelByTheCaptain() {
+        return captainsOverride != null && !captainsOverride.namesOnlyAnEffort();
+    }
+
     public Dispatch deferred(Instant at) {
         return new Dispatch(task, category, branch, spec, expectedChange, captainsOverride, requestedAt, at);
     }

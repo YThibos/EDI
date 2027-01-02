@@ -12,12 +12,20 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import io.github.ythibos.edi.application.dispatch.DispatchRequest;
 import io.github.ythibos.edi.domain.authority.AnsweredQuestion;
+import io.github.ythibos.edi.domain.authority.CallingSession;
+import io.github.ythibos.edi.domain.decision.TaskReference;
 import io.github.ythibos.edi.domain.delivery.ForgeKind;
 import io.github.ythibos.edi.domain.delivery.ForgeRepository;
 import io.github.ythibos.edi.domain.delivery.OpenIssue;
 import io.github.ythibos.edi.domain.delivery.RegisteredForge;
+import io.github.ythibos.edi.domain.dispatch.CaptainOverride;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
+import io.github.ythibos.edi.domain.dispatch.EffortLevel;
+import io.github.ythibos.edi.domain.dispatch.ModelId;
+import io.github.ythibos.edi.domain.dispatch.Route;
+import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.adapter.store.WakeStore.QueuedWake;
 import io.github.ythibos.edi.domain.wake.Wake;
@@ -58,6 +66,23 @@ class NoticeUrgentWorkOnASmallerModelTest {
     }
 
     @Test
+    void saysThatTheCaptainsOverrideHoldsTheWorkerAndTheDispatchItNamesMovesIt() {
+        Route sonnet = new Route(new ModelId("claude-sonnet-5-5"), EffortLevel.HIGH);
+        Route opus = new Route(new ModelId("claude-opus-5-5"), EffortLevel.HIGH);
+        home.storing(List.of(WorkerFixtures.queuedShip("fit-lamp", "harness", "HRN-3")));
+        dispatched(new CaptainOverride(sonnet, "small items go to Sonnet"));
+        becomesUrgent("HRN-3");
+
+        home.noticeUrgentWorkOnASmallerModel().notice();
+        assertThat(wakesOf(WakeKind.URGENT_ON_AN_OVERRIDE_TO_A_SMALLER_MODEL)).hasSize(1);
+        assertThat(urgentWakes()).isEmpty();
+        home.runtime().closeEveryWindow();
+        dispatched(new CaptainOverride(opus, "its item became urgent"));
+
+        assertThat(home.runtime().lastLaunch().route()).isEqualTo(opus);
+    }
+
+    @Test
     void staysSilentOnWorkThatBuildsNothingOnWorkWithoutALiveWorkerAndWhileThePriorityCannotBeRead() {
         WorkerFixtures.servingWorkerOn(home, WorkerFixtures.queuedShip("tell-tale", "harness", "HRN-3"), new CategoryId("documentation"));
         becomesUrgent("HRN-3");
@@ -93,6 +118,15 @@ class NoticeUrgentWorkOnASmallerModelTest {
     }
 
     private List<Wake> urgentWakes() {
-        return home.wakes().unacknowledged().stream().map(QueuedWake::wake).filter(wake -> wake.kind() == WakeKind.URGENT_ON_A_SMALLER_MODEL).toList();
+        return wakesOf(WakeKind.URGENT_ON_A_SMALLER_MODEL);
+    }
+
+    private List<Wake> wakesOf(WakeKind kind) {
+        return home.wakes().unacknowledged().stream().map(QueuedWake::wake).filter(wake -> wake.kind() == kind).toList();
+    }
+
+    private void dispatched(CaptainOverride captainsOverride) {
+        home.dispatchTask().dispatch(TaskReference.parse("fit-lamp"), new DispatchRequest(CategoryId.IMPLEMENTATION, "", List.of(), captainsOverride),
+                CallingSession.UNNAMED, Actor.PRIMARY);
     }
 }

@@ -99,8 +99,10 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
             case LOST_IN_OUTAGE -> who + " is on the outage hold list as number " + wake.detail() + "; edi recover shows the list.";
             case WORKER_STALE -> who + " has been idle without a declared wait since " + moments.minute(wake.moment()) + "; look once, then steer or mark it.";
             case BUSY_TOO_LONG -> who + " has been busy since " + moments.minute(wake.moment()) + ", past the three-hour ceiling.";
-            case URGENT_ON_A_SMALLER_MODEL -> who + "'s item became urgent while it runs on " + wake.detail() + ", the model for urgent work, and it works on; "
-                    + stopAndRelaunch(wake) + " routes it by the rule for urgent work.";
+            case URGENT_ON_A_SMALLER_MODEL -> urgentBelow(who, wake) + stopAndRelaunch(wake) + " routes it by the rule for urgent work.";
+            case URGENT_ON_AN_OVERRIDE_TO_A_SMALLER_MODEL -> urgentBelow(who, wake) + "the captain's override holds it there, so a relaunch is refused:"
+                    + " edi worker stop " + wake.task() + ", then edi dispatch " + wake.task() + " with the model and effort for urgent work as"
+                    + " --override-model and --override-effort and a --reason moves it, and the captain's word for smaller-model on it lets it stay.";
             case HEAVY_RUNS_AT_ONCE -> who + " started " + wake.detail() + "; nothing caps them, so each runs slower until they finish:"
                     + " tell the captain, whose report warns while they overlap.";
             case QUESTION_UNANSWERED -> who + " has waited " + waitedSince(wake) + " on its question " + wake.detail()
@@ -155,6 +157,10 @@ class WakeDigestText implements TextPresenter<WakeDelivery> {
                     + endingItsSentence(wake.detail()) + " Its messages are unknown until it answers again, not absent; tell the captain once,"
                     + " and I say so again only after it has answered and is lost anew.";
         };
+    }
+
+    private static String urgentBelow(String who, Wake wake) {
+        return who + "'s item became urgent while it runs on " + wake.detail() + ", the model for urgent work, and it works on; ";
     }
 
     private static String stopAndRelaunch(Wake wake) {

@@ -651,7 +651,7 @@ public final class TestHome {
     }
 
     public RewriteBrief rewriteBrief() {
-        return new RewriteBrief(tasks, dispatches, workers, registry, gatherBriefFacts(), currentRoutes(), taskPriorities(), writtenBriefs(),
+        return new RewriteBrief(tasks, dispatches, workers, registry, gatherBriefFacts(), currentRoutes(), writtenBriefs(),
                 transaction);
     }
 
@@ -1562,7 +1562,7 @@ public final class TestHome {
     }
 
     public NoticeUrgentWorkOnASmallerModel noticeUrgentWorkOnASmallerModel() {
-        return new NoticeUrgentWorkOnASmallerModel(workerList(), currentRoutes(), taskPriorities(), notices, events, clock, transaction);
+        return new NoticeUrgentWorkOnASmallerModel(workerList(), currentRoutes(), taskPriorities(), dispatches, notices, events, clock, transaction);
     }
 
     public NoticeDueHolds noticeDueHolds() {
@@ -1570,7 +1570,7 @@ public final class TestHome {
     }
 
     public CheckMechanicalChange checkMechanicalChange() {
-        return new CheckMechanicalChange(workers, workerContext(), git, workersCopies, build, runtime, launchWorker(), deliverAcceptedWork(),
+        return new CheckMechanicalChange(workers, dispatches, workerContext(), git, workersCopies, build, runtime, launchWorker(), deliverAcceptedWork(),
                 doneClaims(), events, handoverStages(), ruleFirings, clock, transaction);
     }
 

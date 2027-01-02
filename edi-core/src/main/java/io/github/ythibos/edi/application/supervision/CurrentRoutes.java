@@ -45,6 +45,12 @@ public class CurrentRoutes {
         }
     }
 
+    public void readThePriorityUnlessRead(TaskId task) {
+        if (priorities.lastReadOf(task).isEmpty()) {
+            readThePrioritiesOf(List.of(task));
+        }
+    }
+
     public ChosenRoute chosenFor(Task task, Dispatch dispatch) {
         return chosenFor(task, dispatch.category(), dispatch.captainsOverride());
     }
@@ -62,6 +68,10 @@ public class CurrentRoutes {
 
     public Optional<Route> urgentRouteAbove(Route route, CategoryId category) {
         return rules().urgentRouteAbove(route, category, roster());
+    }
+
+    public boolean isHeldBelowTheUrgentModel(Dispatch dispatch) {
+        return dispatch.isHeldToAModelByTheCaptain() && urgentRouteAbove(dispatch.captainsOverride().route(), dispatch.category()).isPresent();
     }
 
     public Optional<CaptainsWord> wordForASmallerModelOn(TaskId task) {
@@ -89,7 +99,7 @@ public class CurrentRoutes {
     }
 
     private Optional<CaptainsWord> wordForTheOverrideOf(Dispatch dispatch) {
-        return dispatch.captainsOverride() == null ? Optional.empty() : wordForASmallerModelOn(dispatch.task());
+        return dispatch.isHeldToAModelByTheCaptain() ? wordForASmallerModelOn(dispatch.task()) : Optional.empty();
     }
 
     private static Refusal belowTheUrgentModel(TaskId task, Route chosen, Route urgent) {

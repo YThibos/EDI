@@ -189,8 +189,7 @@ public class DispatchTask {
         Route route = routes.chosenFor(task, category.id(), null).route();
         return Optional.of(route)
                 .filter(Route::namesAnEffort)
-                .map(routed -> new PlanLift(heading.key(),
-                        new CaptainOverride(new Route(routed.model(), effort), "the effort word for the plan " + heading.key())));
+                .map(routed -> new PlanLift(heading.key(), CaptainOverride.liftedByThePlan(heading.key(), new Route(routed.model(), effort))));
     }
 
     private static CaptainOverride captainsOverrideOf(DispatchRequest request, Optional<CaptainOverride> fromItsPlan, Optional<Dispatch> earlier,

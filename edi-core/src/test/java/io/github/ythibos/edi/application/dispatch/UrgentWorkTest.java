@@ -210,6 +210,16 @@ class UrgentWorkTest {
         assertThat(Files.readString(home.workersRoot().taskDirectory(LAMP).resolve("brief.md"))).contains("- Model: " + BY_THE_URGENT_RULE + "\n", "The lamp is brass.");
     }
 
+    @Test
+    void asksTheForgeForNoPriorityWhenANoteRewritesTheBriefAndTheRulesNameNoRouteForUrgentWork() throws IOException {
+        home.writing(RULES, ExampleHome.file(RULES).replace("\"urgent\":", "\"retired\":"));
+        dispatched(null, CallingSession.UNNAMED);
+
+        home.noteTask().note(new TaskReference.ById(LAMP), "The lamp is brass.", Actor.PRIMARY);
+
+        assertThat(home.forge().issueListings()).isZero();
+    }
+
     private DispatchOutcome dispatched(CaptainOverride captainsOverride, CallingSession session) {
         return home.dispatchTask().dispatch(new TaskReference.ById(LAMP), bugfix(captainsOverride), session, Actor.PRIMARY);
     }

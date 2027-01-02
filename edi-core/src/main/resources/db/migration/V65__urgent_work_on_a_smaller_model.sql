@@ -34,3 +34,10 @@ select worker_id, kind, since, noticed_at from worker_notice;
 drop table worker_notice;
 
 alter table worker_notice_with_urgent_work rename to worker_notice;
+
+alter table dispatch add column override_plan text references plan (work_key);
+
+update dispatch
+set override_plan = (select plan_slice.plan_key from plan_slice
+                     where plan_slice.task_id = dispatch.task_id
+                       and dispatch.override_reason = 'the effort word for the plan ' || plan_slice.plan_key);

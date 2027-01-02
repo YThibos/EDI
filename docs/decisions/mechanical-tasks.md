@@ -15,6 +15,7 @@ A mechanical worker's `edi status done` has its claims checked like any done ([d
 The supervision round runs `CheckMechanicalChange` off the scheduler thread: every file changed since `origin/<base>`, committed or not, must be named, at least one named file must change, and `sh -c <verify>` must succeed in the copy within 60 minutes, with its output in `mechanical-verify.log`.
 An accepted check records `MechanicalChangeAccepted` and the work is delivered by its mode, so the mechanical check gates the delivery.
 A refused check records `MechanicalChangeRefused` with the reason, closes the worker's window, and launches an `implementation` worker in the same copy, whose brief says why.
+When that worker cannot start, such as while its item's priority cannot be read ([dispatch-routing](dispatch-routing.md)), its dispatch is saved as deferred, so the next supervision round with room tries it once more, and a second failure wakes the primary as `deferred-launch-failed` with the reason; the dispatch stays an `implementation` one for the next `edi dispatch`.
 
 ## Why
 
@@ -43,3 +44,4 @@ When the protected patterns refuse a change a reviewer would accept.
 - 16/10/2026: slice S3 built the check and the re-dispatch as `implementation`.
 - 26/10/2026: the record stated that an accepted check went on to the done's claims, so it now says that the claims are checked when the done is reported and the mechanical check gates the delivery (EDI-52).
 - 30/10/2026: the security review asked whether the verify command needs the care the forge's credential helper got; it runs as the captain wrote it, since it is the captain's own configuration (EDI-128).
+- 02/01/2027: a hand-over that could not start was only logged, and the new check on urgent work made that likelier, so it is deferred, tried once more and then raised (EDI-546).

@@ -7,6 +7,7 @@ import java.util.Optional;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.NoticeStore;
 import io.github.ythibos.edi.application.port.Clock;
@@ -28,16 +29,18 @@ public class NoticeUrgentWorkOnASmallerModel {
     private final WorkerListQuery workers;
     private final CurrentRoutes routes;
     private final TaskPriorities priorities;
+    private final DispatchStore dispatches;
     private final NoticeStore notices;
     private final EventLog events;
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public NoticeUrgentWorkOnASmallerModel(WorkerListQuery workers, CurrentRoutes routes, TaskPriorities priorities, NoticeStore notices, EventLog events,
-            Clock clock, TransactionTemplate transaction) {
+    public NoticeUrgentWorkOnASmallerModel(WorkerListQuery workers, CurrentRoutes routes, TaskPriorities priorities, DispatchStore dispatches,
+            NoticeStore notices, EventLog events, Clock clock, TransactionTemplate transaction) {
         this.workers = workers;
         this.routes = routes;
         this.priorities = priorities;
+        this.dispatches = dispatches;
         this.notices = notices;
         this.events = events;
         this.clock = clock;
@@ -60,18 +63,22 @@ public class NoticeUrgentWorkOnASmallerModel {
     }
 
     private Optional<BelowTheUrgentModel> belowTheUrgentModel(Worker worker) {
-        return routes.urgentRouteAbove(worker.route(), worker.category()).map(urgent -> new BelowTheUrgentModel(worker, urgent));
+        return routes.urgentRouteAbove(worker.route(), worker.category()).map(urgent -> new BelowTheUrgentModel(worker, urgent, isHeldBelow(worker)));
+    }
+
+    private boolean isHeldBelow(Worker worker) {
+        return dispatches.of(worker.id().task()).filter(routes::isHeldBelowTheUrgentModel).isPresent();
     }
 
     private void noticed(BelowTheUrgentModel below) {
         transaction.executeWithoutResult(_ -> {
             Instant now = clock.now();
             notices.notice(below.worker().id(), below.notice(), now);
-            events.record(new UrgentOnASmallerModel(below.task(), below.worker().id(), below.worker().route(), below.urgent()), Actor.CORE, now);
+            events.record(new UrgentOnASmallerModel(below.task(), below.worker().id(), below.worker().route(), below.urgent(), below.heldByAnOverride()), Actor.CORE, now);
         });
     }
 
-    private record BelowTheUrgentModel(Worker worker, Route urgent) {
+    private record BelowTheUrgentModel(Worker worker, Route urgent, boolean heldByAnOverride) {
 
         TaskId task() {
             return worker.id().task();

@@ -7,6 +7,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -14,6 +16,7 @@ import io.github.ythibos.edi.adapter.build.ProjectBuild;
 import io.github.ythibos.edi.adapter.git.Git;
 import io.github.ythibos.edi.adapter.git.WorkersCopies;
 import io.github.ythibos.edi.adapter.git.WorkersCopy;
+import io.github.ythibos.edi.adapter.store.DispatchStore;
 import io.github.ythibos.edi.adapter.store.EventLog;
 import io.github.ythibos.edi.adapter.store.RuleFirings;
 import io.github.ythibos.edi.adapter.store.WorkerStore;
@@ -24,6 +27,7 @@ import io.github.ythibos.edi.application.dispatch.LaunchWorker;
 import io.github.ythibos.edi.application.port.Clock;
 import io.github.ythibos.edi.application.port.WorkerRuntime;
 import io.github.ythibos.edi.application.worker.WorkerContext.Workplace;
+import io.github.ythibos.edi.domain.dispatch.Dispatch;
 import io.github.ythibos.edi.domain.event.Actor;
 import io.github.ythibos.edi.domain.event.DomainEvent.MechanicalChangeAccepted;
 import io.github.ythibos.edi.domain.event.DomainEvent.MechanicalChangeRefused;
@@ -37,9 +41,11 @@ import io.github.ythibos.edi.domain.worker.WorkerId;
 @Service
 public class CheckMechanicalChange {
 
+    private static final Logger LOG = LoggerFactory.getLogger(CheckMechanicalChange.class);
     private static final String VERIFY_LOG = "mechanical-verify.log";
 
     private final WorkerStore workers;
+    private final DispatchStore dispatches;
     private final WorkerContext context;
     private final Git git;
     private final WorkersCopies copies;
@@ -54,10 +60,11 @@ public class CheckMechanicalChange {
     private final Clock clock;
     private final TransactionTemplate transaction;
 
-    public CheckMechanicalChange(WorkerStore workers, WorkerContext context, Git git, WorkersCopies copies, ProjectBuild build, WorkerRuntime runtime,
-            LaunchWorker launcher, DeliverAcceptedWork acceptedWork, DoneClaims claims, EventLog events, HandoverStages handovers, RuleFirings firings,
+    public CheckMechanicalChange(WorkerStore workers, DispatchStore dispatches, WorkerContext context, Git git, WorkersCopies copies,
+            ProjectBuild build, WorkerRuntime runtime, LaunchWorker launcher, DeliverAcceptedWork acceptedWork, DoneClaims claims, EventLog events, HandoverStages handovers, RuleFirings firings,
             Clock clock, TransactionTemplate transaction) {
         this.workers = workers;
+        this.dispatches = dispatches;
         this.context = context;
         this.git = git;
         this.copies = copies;
@@ -150,6 +157,12 @@ public class CheckMechanicalChange {
     }
 
     private void handToAnImplementationWorker(WorkerId id, Workplace workplace, String because) {
-        launcher.launch(workplace.dispatch().asImplementationBecause(because), "the mechanical change of " + id + " was refused: " + because, Actor.CORE);
+        Dispatch handedOver = workplace.dispatch().asImplementationBecause(because);
+        try {
+            launcher.launch(handedOver, "the mechanical change of " + id + " was refused: " + because, Actor.CORE);
+        } catch (RuntimeException failed) {
+            LOG.warn("The implementation worker that takes over from {} could not start, so its launch is deferred: {}", id, failed.getMessage());
+            transaction.executeWithoutResult(_ -> dispatches.save(handedOver.deferred(clock.now())));
+        }
     }
 }

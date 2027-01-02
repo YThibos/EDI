@@ -23,6 +23,10 @@ import io.github.ythibos.edi.domain.decision.AnswerChannel;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
 import io.github.ythibos.edi.domain.decision.OptionKey;
 import io.github.ythibos.edi.domain.decision.TaskReference;
+import io.github.ythibos.edi.domain.delivery.ForgeKind;
+import io.github.ythibos.edi.domain.delivery.ForgeRepository;
+import io.github.ythibos.edi.domain.delivery.OpenIssue;
+import io.github.ythibos.edi.domain.delivery.RegisteredForge;
 import io.github.ythibos.edi.domain.dispatch.CaptainOverride;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.dispatch.EffortLevel;
@@ -58,6 +62,8 @@ import io.github.ythibos.edi.testing.WorkerFixtures;
 @Tag("adapter")
 class DispatchEligibleSlicesTest {
 
+    private static final String URGENT_AT_XHIGH = "claude-opus-5-5 at xhigh, chosen by the rule for urgent work on implementation, with the effort word for the"
+            + " plan HRN-40";
     private static final TaskId FIT_LAMP = new TaskId("fit-the-lamp");
     private static final TaskId PAINT_LAMP = new TaskId("paint-the-lamp");
     private static final TaskId OIL_GATE = new TaskId("oil-the-gate");
@@ -272,6 +278,33 @@ class DispatchEligibleSlicesTest {
     }
 
     @Test
+    void liftsAnUrgentSliceOnTheModelForUrgentWorkAndNamesThatRule() throws IOException {
+        TestHome home = WorkerFixtures.homeWithProjects(directory);
+        home.addPlan().add(threeSlicesAt(EffortLevel.XHIGH, 2, promoteChosen(home), NONE, NONE, CategoryId.IMPLEMENTATION), Actor.PRIMARY);
+        CallingSession session = captainSaysForThePlan(home, "The harbour plan runs at xhigh.");
+        becomesUrgent(home);
+
+        assertThat(previewedBrief(home, session)).contains("- Model: " + URGENT_AT_XHIGH + "\n");
+        home.dispatchEligibleSlices().dispatchWhereThePlansHaveRoom();
+
+        assertThat(routeOf(home, FIT_LAMP)).hasToString("claude-opus-5-5 at xhigh");
+        assertThat(routeOf(home, PAINT_LAMP)).isEqualTo(SONNET_XHIGH);
+    }
+
+    @Test
+    void relaunchesALiftedSliceThatBecameUrgentOnTheModelForUrgentWorkAtThePlansEffort() throws IOException {
+        TestHome home = WorkerFixtures.homeWithProjects(directory);
+        home.addPlan().add(threeSlicesAt(EffortLevel.XHIGH, 2, promoteChosen(home), NONE, NONE, CategoryId.IMPLEMENTATION), Actor.PRIMARY);
+        captainSaysForThePlan(home, "The harbour plan runs at xhigh.");
+        home.dispatchEligibleSlices().dispatchWhereThePlansHaveRoom();
+        assertThat(routeOf(home, FIT_LAMP)).isEqualTo(SONNET_XHIGH);
+        becomesUrgent(home);
+        home.runtime().closeEveryWindow();
+
+        assertThat(home.relaunchWorker().relaunch(TaskReference.parse(FIT_LAMP.value()), Actor.PRIMARY).route()).hasToString(URGENT_AT_XHIGH);
+    }
+
+    @Test
     void refusesAnOverrideAboveHighOnAHandDispatchOfASliceWithoutAWordOnItsOwnTask() throws IOException {
         TestHome home = WorkerFixtures.homeWithProjects(directory);
         home.addPlan().add(threeSlicesAt(EffortLevel.XHIGH, 2, promoteChosen(home), NONE, NONE, CategoryId.IMPLEMENTATION), Actor.PRIMARY);
@@ -367,6 +400,11 @@ class DispatchEligibleSlicesTest {
                 new SliceDraft(1, "Fit the lamp", CategoryId.IMPLEMENTATION, WorkKey.parse("HRN-41"), "Use the brass fittings.", NONE),
                 new SliceDraft(2, "Paint the lamp", paintCategory, WorkKey.parse("HRN-42"), "", paintWaits),
                 new SliceDraft(3, "Oil the gate", CategoryId.IMPLEMENTATION, WorkKey.parse("HRN-43"), "", gateWaits)));
+    }
+
+    private static void becomesUrgent(TestHome home) {
+        home.forge().holdsTheIssue(new RegisteredForge(ForgeRepository.registered(ForgeKind.GITHUB, null, "example-owner/harness"), "example-owner"),
+                new OpenIssue("HRN-41 Fit the lamp", List.of("priority-1-urgent")));
     }
 
     private static CallingSession captainSaysForThePlan(TestHome home, String words) {

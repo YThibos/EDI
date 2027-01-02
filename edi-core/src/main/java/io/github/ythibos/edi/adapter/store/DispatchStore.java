@@ -28,7 +28,7 @@ public class DispatchStore {
 
     private static final String SELECT_DISPATCHES = """
             select task_id, category, branch, spec, expected_change, override_model, override_effort, override_reason,
-                   requested_at, deferred_at
+                   override_plan, requested_at, deferred_at
             from dispatch
             """;
 
@@ -41,12 +41,13 @@ public class DispatchStore {
     public void save(Dispatch dispatch) {
         store.sql("""
                         insert into dispatch (task_id, category, branch, spec, expected_change, override_model, override_effort,
-                                              override_reason, requested_at, deferred_at)
-                        values (:task, :category, :branch, :spec, :expected, :model, :effort, :reason, :requested, :deferred)
+                                              override_reason, override_plan, requested_at, deferred_at)
+                        values (:task, :category, :branch, :spec, :expected, :model, :effort, :reason, :plan, :requested, :deferred)
                         on conflict (task_id) do update set
                             category = excluded.category, branch = excluded.branch, spec = excluded.spec,
                             expected_change = excluded.expected_change, override_model = excluded.override_model,
                             override_effort = excluded.override_effort, override_reason = excluded.override_reason,
+                            override_plan = excluded.override_plan,
                             requested_at = excluded.requested_at, deferred_at = excluded.deferred_at""")
                 .param("task", dispatch.task().value())
                 .param("category", dispatch.category().value())
@@ -56,6 +57,7 @@ public class DispatchStore {
                 .param("model", dispatch.captainsOverride() == null ? null : dispatch.captainsOverride().route().model().value())
                 .param("effort", overrideEffortOf(dispatch))
                 .param("reason", dispatch.captainsOverride() == null ? null : dispatch.captainsOverride().reason())
+                .param("plan", overridePlanOf(dispatch))
                 .param("requested", Columns.text(dispatch.requestedAt()))
                 .param("deferred", Columns.text(dispatch.deferredAt()))
                 .update();
@@ -107,6 +109,11 @@ public class DispatchStore {
         return override == null || !override.route().namesAnEffort() ? null : override.route().effort().word();
     }
 
+    private static String overridePlanOf(Dispatch dispatch) {
+        CaptainOverride override = dispatch.captainsOverride();
+        return override == null || !override.namesOnlyAnEffort() ? null : override.liftedByPlan().toString();
+    }
+
     private void replaceExpectedFiles(Dispatch dispatch) {
         store.sql("delete from dispatch_file where task_id = :task").param("task", dispatch.task().value()).update();
         if (dispatch.expectedChange() == null) {
@@ -139,6 +146,7 @@ public class DispatchStore {
                 row.getString("override_model"),
                 row.getString("override_effort"),
                 row.getString("override_reason"),
+                row.getString("override_plan"),
                 row.getString("requested_at"),
                 row.getString("deferred_at"));
     }
@@ -152,6 +160,7 @@ public class DispatchStore {
             String overrideModel,
             String overrideEffort,
             String overrideReason,
+            String overridePlan,
             String requested,
             String deferred) {
 
@@ -172,7 +181,8 @@ public class DispatchStore {
                 return null;
             }
             EffortLevel effort = overrideEffort == null ? null : EffortLevel.named(overrideEffort);
-            return new CaptainOverride(new Route(new ModelId(overrideModel), effort), overrideReason);
+            WorkKey plan = overridePlan == null ? null : WorkKey.parse(overridePlan);
+            return new CaptainOverride(new Route(new ModelId(overrideModel), effort), overrideReason, plan);
         }
     }
 }

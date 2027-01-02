@@ -2,6 +2,8 @@ package io.github.ythibos.edi.application.dispatch;
 
 import java.util.Optional;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -12,7 +14,6 @@ import io.github.ythibos.edi.adapter.store.WorkerStore;
 import io.github.ythibos.edi.application.brief.BriefFacts;
 import io.github.ythibos.edi.application.brief.WrittenBriefs;
 import io.github.ythibos.edi.application.supervision.CurrentRoutes;
-import io.github.ythibos.edi.application.task.TaskPriorities;
 import io.github.ythibos.edi.domain.Refusal;
 import io.github.ythibos.edi.domain.dispatch.ChosenRoute;
 import io.github.ythibos.edi.domain.dispatch.Dispatch;
@@ -24,33 +25,41 @@ import io.github.ythibos.edi.domain.worker.Worker;
 @Service
 public class RewriteBrief {
 
+    private static final Logger LOG = LoggerFactory.getLogger(RewriteBrief.class);
+
     private final TaskStore tasks;
     private final DispatchStore dispatches;
     private final WorkerStore workers;
     private final ProjectRegistry registry;
     private final GatherBriefFacts briefFacts;
     private final CurrentRoutes routes;
-    private final TaskPriorities priorities;
     private final WrittenBriefs writtenBriefs;
     private final TransactionTemplate transaction;
 
     public RewriteBrief(TaskStore tasks, DispatchStore dispatches, WorkerStore workers, ProjectRegistry registry, GatherBriefFacts briefFacts,
-            CurrentRoutes routes, TaskPriorities priorities, WrittenBriefs writtenBriefs, TransactionTemplate transaction) {
+            CurrentRoutes routes, WrittenBriefs writtenBriefs, TransactionTemplate transaction) {
         this.tasks = tasks;
         this.dispatches = dispatches;
         this.workers = workers;
         this.registry = registry;
         this.briefFacts = briefFacts;
         this.routes = routes;
-        this.priorities = priorities;
         this.writtenBriefs = writtenBriefs;
         this.transaction = transaction;
     }
 
     public void afterANoteOn(TaskId task) {
         if (writtenBriefs.isWrittenFor(task)) {
-            priorities.readUnlessRead(task);
+            readItsPriorityUnlessRead(task);
             transaction.execute(_ -> briefedFactsOf(task)).ifPresent(writtenBriefs::written);
+        }
+    }
+
+    private void readItsPriorityUnlessRead(TaskId task) {
+        try {
+            routes.readThePriorityUnlessRead(task);
+        } catch (Refusal unreadableRules) {
+            LOG.warn("The priority of {} was not read for its brief: {}", task, unreadableRules.getMessage());
         }
     }
 

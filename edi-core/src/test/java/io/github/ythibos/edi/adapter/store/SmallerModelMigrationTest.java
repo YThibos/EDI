@@ -18,6 +18,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 
 import io.github.ythibos.edi.domain.authority.Authorisation;
 import io.github.ythibos.edi.domain.authority.CaptainWordAct;
+import io.github.ythibos.edi.domain.project.WorkKey;
 import io.github.ythibos.edi.domain.task.TaskId;
 import io.github.ythibos.edi.domain.worker.NoticeKind;
 import io.github.ythibos.edi.domain.worker.WorkerId;
@@ -47,6 +48,8 @@ class SmallerModelMigrationTest {
         WorkerNotice urgent = new WorkerNotice(NoticeKind.URGENT_ON_A_SMALLER_MODEL, BEFORE);
         notices.notice(WorkerId.first(LAMP), urgent, NOW);
 
+        assertThat(new DispatchStore(jdbc).of(LAMP).orElseThrow().captainsOverride().liftedByPlan()).isEqualTo(WorkKey.parse("HRN-40"));
+        assertThat(new DispatchStore(jdbc).of(new TaskId("fit-horn")).orElseThrow().captainsOverride().namesOnlyAnEffort()).isFalse();
         assertThat(words.onTheTask(LAMP)).extracting(Authorisation::verbatim, Authorisation::act).containsExactly(
                 tuple("Run the lamp at xhigh.", CaptainWordAct.EFFORT_ABOVE_HIGH),
                 tuple("Sonnet will do for the lamp.", CaptainWordAct.SMALLER_MODEL));
@@ -58,7 +61,8 @@ class SmallerModelMigrationTest {
     private static void storeTheWordsAndTheNoticeRecordedBefore(JdbcClient jdbc) {
         String at = BEFORE.toString();
         jdbc.sql("insert into primary_session (session_id, started_at) values (:session, :at)").param("session", SESSION.toString()).param("at", at).update();
-        jdbc.sql("insert into task (id, kind, title, stage, work_key, notes, created_at) values ('fit-lamp', 'ship', 'Fit the lamp', 'working', 'HRN-3', '', :at)")
+        jdbc.sql("insert into task (id, kind, title, stage, work_key, notes, created_at) values ('fit-lamp', 'ship', 'Fit the lamp', 'working', 'HRN-3', '', :at),"
+                        + " ('fit-horn', 'ship', 'Fit the horn', 'queued', 'HRN-4', '', :at)")
                 .param("at", at).update();
         jdbc.sql("""
                         insert into captain_word (session_id, task_id, act, verbatim, said_at, message_number, voided_at)
@@ -71,6 +75,18 @@ class SmallerModelMigrationTest {
                         values ('fit-lamp#1', 'fit-lamp', 1, :session, 'dispatch', 'bugfix', 'claude-sonnet-5-5', 'high', 'digest-1', 'edi', 42,
                                 :at, '@1', 43, 'busy', :at, :at)""")
                 .param("session", SESSION.toString()).param("at", at).update();
+        jdbc.sql("insert into plan (work_key, title, project, report, go, capacity, effort, added_at) values ('HRN-40', 'Light', 'harness', 'r', 'g', 1, 'xhigh', :at)")
+                .param("at", at).update();
+        jdbc.sql("insert into plan_slice (plan_key, number, task_id, category) values ('HRN-40', 1, 'fit-lamp', 'bugfix')").update();
+        storeAnOverriddenDispatch(jdbc, "fit-lamp", "the effort word for the plan HRN-40");
+        storeAnOverriddenDispatch(jdbc, "fit-horn", "the captain asked");
         jdbc.sql("insert into worker_notice (worker_id, kind, since, noticed_at) values ('fit-lamp#1', 'stale', :at, :at)").param("at", at).update();
+    }
+
+    private static void storeAnOverriddenDispatch(JdbcClient jdbc, String task, String reason) {
+        jdbc.sql("""
+                        insert into dispatch (task_id, category, branch, spec, override_model, override_effort, override_reason, requested_at)
+                        values (:task, 'bugfix', 'feature/HRN-3', '', 'claude-sonnet-5-5', 'xhigh', :reason, :at)""")
+                .param("task", task).param("reason", reason).param("at", BEFORE.toString()).update();
     }
 }

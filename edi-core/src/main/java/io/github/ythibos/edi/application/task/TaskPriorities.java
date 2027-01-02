@@ -49,12 +49,6 @@ public class TaskPriorities {
         return Optional.ofNullable(lastRead.get(task));
     }
 
-    public void readUnlessRead(TaskId task) {
-        if (lastReadOf(task).isEmpty()) {
-            read(List.of(task));
-        }
-    }
-
     public void read(Collection<TaskId> asked) {
         Map<TaskId, TaskPriority> read = prioritiesOf(asked.stream().map(this::itemOf).flatMap(Optional::stream).toList());
         lastRead.putAll(read);

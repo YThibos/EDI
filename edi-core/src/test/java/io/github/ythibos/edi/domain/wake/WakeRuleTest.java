@@ -139,8 +139,9 @@ class WakeRuleTest {
                 .contains(new Wake(WakeKind.LOST_IN_OUTAGE, TASK, WORKER, "2: the machine restarted", null));
         assertThat(WakeRule.wakeFor(new UsageLimitReached(TASK, WORKER, new UsageLimit("session limit", RESET)), THE_WORKER))
                 .contains(new Wake(WakeKind.USAGE_LIMIT, TASK, WORKER, "session limit", RESET));
-        assertThat(WakeRule.wakeFor(new UrgentOnASmallerModel(TASK, WORKER, new Route(new ModelId("claude-sonnet-5-5"), EffortLevel.HIGH),
-                new Route(new ModelId("claude-opus-5-5"), EffortLevel.HIGH)), Actor.CORE)).contains(new Wake(WakeKind.URGENT_ON_A_SMALLER_MODEL, TASK, WORKER,
+        assertThat(WakeRule.wakeFor(urgentOnSonnet(false), Actor.CORE)).contains(new Wake(WakeKind.URGENT_ON_A_SMALLER_MODEL, TASK, WORKER,
+                "claude-sonnet-5-5 at high, below claude-opus-5-5 at high", null));
+        assertThat(WakeRule.wakeFor(urgentOnSonnet(true), Actor.CORE)).contains(new Wake(WakeKind.URGENT_ON_AN_OVERRIDE_TO_A_SMALLER_MODEL, TASK, WORKER,
                 "claude-sonnet-5-5 at high, below claude-opus-5-5 at high", null));
         assertThat(WakeRule.wakeFor(new WorkerStale(TASK, WORKER, RESET), Actor.CORE)).contains(new Wake(WakeKind.WORKER_STALE, TASK, WORKER, "", RESET));
         assertThat(WakeRule.wakeFor(new WorkerStoppedOnAnError(TASK, WORKER, new ErrorStop(RESET, "overloaded")), THE_WORKER))
@@ -292,5 +293,10 @@ class WakeRuleTest {
 
     private static StatusReported status(StatusState state, StatusKey key) {
         return new StatusReported(TASK, WORKER, new StatusReport(state, key, null, "The lamp, " + state.word() + "."));
+    }
+
+    private static UrgentOnASmallerModel urgentOnSonnet(boolean heldByAnOverride) {
+        return new UrgentOnASmallerModel(TASK, WORKER, new Route(new ModelId("claude-sonnet-5-5"), EffortLevel.HIGH),
+                new Route(new ModelId("claude-opus-5-5"), EffortLevel.HIGH), heldByAnOverride);
     }
 }

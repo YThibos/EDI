@@ -44,6 +44,7 @@ public final class FakeForge implements Forge {
     private boolean workflowScope = true;
     private final Map<ForgeRepository, List<OpenIssue>> issues = new HashMap<>();
     private boolean issuesUnreadable;
+    private int issueListings;
     private String loggedIn;
     private int lastNumber;
     private Runnable duringTheNextView = () -> {
@@ -79,6 +80,7 @@ public final class FakeForge implements Forge {
 
     @Override
     public synchronized List<OpenIssue> openIssues(RegisteredForge forge) {
+        issueListings++;
         if (issuesUnreadable) {
             throw new ProgramFailure("gh issue list failed: the repository is unreachable");
         }
@@ -87,6 +89,10 @@ public final class FakeForge implements Forge {
 
     public synchronized void holdsTheIssue(RegisteredForge forge, OpenIssue issue) {
         issues.computeIfAbsent(forge.repository(), _ -> new ArrayList<>()).add(issue);
+    }
+
+    public synchronized int issueListings() {
+        return issueListings;
     }
 
     public synchronized void answersNoIssues() {
