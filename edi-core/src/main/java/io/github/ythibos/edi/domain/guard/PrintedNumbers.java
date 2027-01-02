@@ -2,6 +2,7 @@ package io.github.ythibos.edi.domain.guard;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -10,11 +11,14 @@ import java.util.stream.IntStream;
 record PrintedNumbers(String format, List<String> values) {
 
     private static final Pattern PRINTF_VARIABLE = Pattern.compile("-v(?<joined>.*)", Pattern.DOTALL);
-    private static final Pattern PRINT_FORMAT = Pattern.compile("-[A-Za-z]*?f(?<joined>.*)", Pattern.DOTALL);
+    private static final Pattern PRINT_OPTION_WITH_A_VALUE = Pattern.compile("-[A-Za-z]*?(?<letter>[CfuvxX])(?<joined>.*)", Pattern.DOTALL);
+    private static final String FORMAT = "f";
     private static final String JOINED = "joined";
     private static final String END_OF_OPTIONS = "--";
-    private static final Pattern CONVERSION = Pattern.compile("%(?:%|(?<position>\\d++\\$)?+[-+ #0']*+(?<width>\\*|\\d++)?+(?:\\.(?<precision>\\*|\\d*+))?+[hlLjzt]*+"
+    private static final Set<String> ENDS_OF_PRINT_OPTIONS = Set.of("-", END_OF_OPTIONS);
+    private static final Pattern CONVERSION = Pattern.compile("%(?:%|(?:\\d++\\$)?+[-+ #0']*+(?<width>\\*(?:\\d++\\$)?+|\\d++)?+(?:\\.(?<precision>\\*(?:\\d++\\$)?+|\\d*+))?+[hlLjzt]*+"
             + "(?<kind>\\([^)]*+\\)T|[A-Za-z]))");
+    private static final String NUMBERED_VALUE = "$";
     private static final String TAKEN_FROM_A_VALUE = "*";
     private static final String TEXT_KINDS = "sbqQc";
 
@@ -37,26 +41,27 @@ record PrintedNumbers(String format, List<String> values) {
     }
 
     private static PrintedNumbers ofPrint(List<String> arguments) {
-        for (int at = 0; at < arguments.size(); at++) {
-            Matcher option = PRINT_FORMAT.matcher(arguments.get(at));
-            if (option.matches()) {
-                List<String> after = arguments.subList(at + 1, arguments.size());
-                boolean joined = !option.group(JOINED).isEmpty();
-                return joined || after.isEmpty() ? new PrintedNumbers(option.group(JOINED), withoutOptions(after))
-                        : new PrintedNumbers(after.getFirst(), withoutOptions(after.subList(1, after.size())));
+        String format = "";
+        int at = 0;
+        while (at < arguments.size() && arguments.get(at).startsWith("-")) {
+            String option = arguments.get(at++);
+            if (ENDS_OF_PRINT_OPTIONS.contains(option)) {
+                break;
+            }
+            Matcher valued = PRINT_OPTION_WITH_A_VALUE.matcher(option);
+            if (valued.matches()) {
+                boolean apart = valued.group(JOINED).isEmpty() && at < arguments.size();
+                String value = apart ? arguments.get(at++) : valued.group(JOINED);
+                format = valued.group("letter").equals(FORMAT) ? value : format;
             }
         }
-        return new PrintedNumbers("", List.of());
-    }
-
-    private static List<String> withoutOptions(List<String> arguments) {
-        return arguments.stream().dropWhile(argument -> argument.startsWith("-")).toList();
+        return new PrintedNumbers(format, arguments.subList(at, arguments.size()));
     }
 
     private List<String> evaluated() {
         List<Boolean> takesANumber = new ArrayList<>();
         for (MatchResult conversion : CONVERSION.matcher(format).results().toList()) {
-            if (conversion.group("position") != null) {
+            if (conversion.group().contains(NUMBERED_VALUE)) {
                 return values;
             }
             takesANumber.addAll(takenBy(conversion));
