@@ -394,7 +394,7 @@ public class SessionStartDigestText implements TextPresenter<SessionStartDigest>
     }
 
     private static List<String> waitAdvice(SessionStartDigest digest) {
-        boolean workInFlight = !digest.fleet().ongoing().isEmpty() || !digest.workers().entries().isEmpty();
-        return digest.standing() == Standing.STANDBY || !workInFlight ? List.of() : List.of("Work is in flight: keep one wake stream, edi wait --follow alone with the Monitor tool.");
+        return digest.standing() == Standing.STANDBY ? List.of()
+                : List.of("Keep one wake stream from this session's first turn on: edi wait --follow alone with the Monitor tool.");
     }
 }

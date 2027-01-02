@@ -229,7 +229,7 @@ class HookController {
         return switch (end) {
             case ENDS -> HookAnswer.PROCEED;
             case CARRIES_THE_ANSWERS -> HookAnswer.blockTheStop(end.instruction() + "\n" + UndeliveredAnswerText.lines(undeliveredAnswers.waiting()));
-            case LAYS_OUT_THE_REPLY, STARTS_THE_WAIT -> HookAnswer.blockTheStop(end.instruction());
+            case LAYS_OUT_THE_REPLY, STARTS_THE_WAIT, LISTENS_WHILE_IDLE -> HookAnswer.blockTheStop(end.instruction());
         };
     }
 

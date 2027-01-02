@@ -17,7 +17,6 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
-import io.github.ythibos.edi.application.wake.StreamPoll;
 import io.github.ythibos.edi.domain.dispatch.CategoryId;
 import io.github.ythibos.edi.domain.primary.SessionSource;
 import io.github.ythibos.edi.domain.reply.HeadingFrame;
@@ -121,7 +120,6 @@ class TypedTurnHooksTest {
 
         ResponseEntity<String> held = stopWithoutWaiting(TYPED_TURN, ANSWER);
         prompt(TYPED_TURN, WAKE);
-        home.waitForWakes().heard(SESSION, new StreamPoll(UUID.randomUUID(), home.processes().ownId(), true, List.of(), false));
         stop(TYPED_TURN, "Started the wake stream.");
 
         assertThat(held.getBody()).contains("\"decision\":\"block\"");
@@ -135,7 +133,6 @@ class TypedTurnHooksTest {
         ResponseEntity<String> held = stopWithoutWaiting(WAKE_TURN, "A worker is done.");
 
         prompt(WAKE_TURN, QUESTION);
-        home.waitForWakes().heard(SESSION, new StreamPoll(UUID.randomUUID(), home.processes().ownId(), true, List.of(), false));
         stop(WAKE_TURN, ANSWER);
 
         assertThat(held.getBody()).contains("\"decision\":\"block\"");
@@ -205,6 +202,7 @@ class TypedTurnHooksTest {
     }
 
     private void stop(String promptId, String reply) throws Exception {
+        home.listenForWakesIn(SESSION);
         stopWithoutWaiting(promptId, reply);
         home.replyHearings().nextKept();
     }

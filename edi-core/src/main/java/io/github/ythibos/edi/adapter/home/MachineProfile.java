@@ -19,6 +19,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 
 import io.github.ythibos.edi.EdiHome;
 import io.github.ythibos.edi.adapter.home.TrackerSettings.Credentials;
+import io.github.ythibos.edi.domain.bridge.BridgeMedium;
 import io.github.ythibos.edi.domain.delivery.WalkThroughLimit;
 import io.github.ythibos.edi.domain.dispatch.ModelId;
 import io.github.ythibos.edi.domain.dispatch.ModelRoster;
@@ -45,10 +46,11 @@ import tools.jackson.dataformat.yaml.YAMLMapper;
     MachineProfile.SupervisionSection.class, MachineProfile.TrackerSection.class, MachineProfile.CredentialsSection.class,
     MachineProfile.TimeSection.class, MachineProfile.MemorySection.class, MachineProfile.NotifySection.class,
     MachineProfile.PresenceSection.class, MachineProfile.ConsoleSection.class, MachineProfile.ClaudeSection.class, MachineProfile.LoginEntry.class,
-    MachineProfile.SpeechSection.class, MachineProfile.ExchangeSection.class, MachineProfile.WalkThroughSection.class, MachineProfile.WindowsSection.class})
+    MachineProfile.SpeechSection.class, MachineProfile.ExchangeSection.class, MachineProfile.WalkThroughSection.class, MachineProfile.WindowsSection.class,
+    MachineProfile.BridgeSection.class})
 public class MachineProfile {
 
-    private static final ProfileDocument EMPTY = new ProfileDocument(null, null, null, null, null, null, null, null, null, null, null, null, null, null);
+    private static final ProfileDocument EMPTY = new ProfileDocument(null, null, null, null, null, null, null, null, null, null, null, null, null, null, null);
     private static final String OUTLOOK = "outlook";
     private static final int STARTUP_MEMORY_BUDGET_TOKENS = 18_000;
     private static final String UNNAMED = "this machine";
@@ -154,6 +156,11 @@ public class MachineProfile {
         return Optional.ofNullable(document().console()).map(ConsoleSection::wslDistribution).map(String::strip).filter(name -> !name.isEmpty());
     }
 
+    public Optional<Path> bridgeMedium(BridgeMedium medium) {
+        return Optional.ofNullable(document().bridge()).map(bridge -> bridge.fileNamedFor(medium)).map(String::strip).filter(written -> !written.isEmpty())
+                .map(written -> bridgeFileOf(medium, written));
+    }
+
     public SpeechDevice speechDevice() {
         SpeechSection speech = Objects.requireNonNullElse(document().speech(), SpeechSection.NONE);
         if (speech.device() == null) {
@@ -247,6 +254,17 @@ public class MachineProfile {
             throw new InvalidConfiguration(file, "workers.directory is \"" + written + "\", which is neither an absolute path nor one under ~/.");
         }
         return directory.normalize();
+    }
+
+    private Path bridgeFileOf(BridgeMedium medium, String written) {
+        Path named = Path.of(written).normalize();
+        if (named.isAbsolute() || named.startsWith("..")) {
+            throw new InvalidConfiguration(file, "bridge." + medium.word() + " is \"" + written + "\", which is not a path inside the EDI home.");
+        }
+        if (medium.contentTypeOf(written).isEmpty()) {
+            throw new InvalidConfiguration(file, "bridge." + medium.word() + " is \"" + written + "\", while it takes " + medium.takenExtensions() + ".");
+        }
+        return named;
     }
 
     private static ModelRoster roster(WorkersSection workers) {
@@ -361,7 +379,7 @@ public class MachineProfile {
     @JsonIgnoreProperties(ignoreUnknown = true)
     record ProfileDocument(String machine, WorkersSection workers, SupervisionSection supervision, TrackerSection tracker, TimeSection time,
             MemorySection memory, @JsonProperty("notify") NotifySection notifications, PresenceSection presence, ConsoleSection console,
-            ClaudeSection claude, SpeechSection speech, ExchangeSection exchange, WalkThroughSection walkThrough, WindowsSection windows) {
+            ClaudeSection claude, SpeechSection speech, ExchangeSection exchange, WalkThroughSection walkThrough, WindowsSection windows, BridgeSection bridge) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
@@ -467,6 +485,18 @@ public class MachineProfile {
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     record ConsoleSection(Boolean openSitrepAtSessionStart, String wslDistribution) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record BridgeSection(String still, String loop, String arrival) {
+
+        String fileNamedFor(BridgeMedium medium) {
+            return switch (medium) {
+                case STILL -> still;
+                case LOOP -> loop;
+                case ARRIVAL -> arrival;
+            };
+        }
     }
 
     private record ReadProfile(String content, ProfileDocument document) {

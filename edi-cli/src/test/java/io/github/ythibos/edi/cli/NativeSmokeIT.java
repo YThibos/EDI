@@ -469,7 +469,8 @@ class NativeSmokeIT {
         String number = edi("{\"title\":\"Which lantern?\",\"options\":[{\"key\":\"A\",\"text\":\"Brass\"}],\"recommend\":{\"key\":\"A\",\"why\":\"it shines\"}}",
                 "decision", "raise", "native-report-call", "--card", "-").output().strip();
 
-        CommandRun stopped = ediIn(Path.of(""), primary, session + ",\"stop_hook_active\":false}", "hook", "stop");
+        ediIn(Path.of(""), primary, session + ",\"stop_hook_active\":false}", "hook", "stop");
+        CommandRun stopped = ediIn(Path.of(""), primary, session + ",\"stop_hook_active\":true}", "hook", "stop");
         CommandRun drawn = ediIn(Path.of(""), primary, "", "sitrep");
         CommandRun sitrep = ediInTheCLocale("", "sitrep");
         CommandRun asJson = edi("", "sitrep", "--json");
@@ -514,7 +515,7 @@ class NativeSmokeIT {
         assertThat(line.exitCode()).isZero();
         assertThat(line.output()).contains("\u001b[38;2;95;175;175mContext:\u001b[0m \u001b[38;2;54;129;40m6%\u001b[0m");
         assertThat(line.output().replaceAll("\u001b\\[[0-9;]*m", "")).matches("Opus 5\\.5 · high -- Context: 6% -- Session tokens: 58k \\(C 25k/!C 33k\\)"
-                + " -- 5-hour: 28% \\([A-Z][a-z]{2} \\d{2}:\\d{2}\\) -- Week: -- -- Branch: main\\* -- Cache: 43%\n");
+                + " -- 5-hour: 28% \\([A-Z][a-z]{2} \\d{2}:\\d{2}\\) -- Week: -- -- Branch: main\\* -- Cache: 43%( -- Wait: none( \\(\\d+ in flight\\))?)?\n");
         assertThat(fleet).contains("\"outdated\":false,\"fiveHour\":{\"usedPercentage\":28,\"resetsAt\":\"2100-01-01T00:00:00Z\",\"ended\":false},\"weekly\":null");
     }
 

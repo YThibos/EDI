@@ -31,7 +31,7 @@ describe('ConsoleHeader', () => {
     expect(header.querySelector('.sr-clock__day')).toBeNull();
   });
 
-  it('offers the four views as tabs, the Sitrep tab counting what waits on the captain and the Landed tab what landed', async () => {
+  it('offers the four views as tabs and a link to the bridge, the Sitrep tab counting what waits on the captain and the Landed tab what landed', async () => {
     fixture.componentRef.setInput('waiting', 3);
     fixture.componentRef.setInput('landed', 7);
     await fixture.whenStable();
@@ -42,6 +42,7 @@ describe('ConsoleHeader', () => {
       ['Fleet', '/fleet'],
       ['Week', '/week'],
       ['Landed7', '/landed'],
+      ['Bridge', '/bridge'],
     ]);
     expect(header.querySelector('.sr-view__count')?.textContent).toBe('3');
     expect(header.querySelector('.sr-view__count--calm')?.textContent).toBe('7');

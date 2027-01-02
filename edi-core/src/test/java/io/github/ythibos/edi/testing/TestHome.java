@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import javax.sql.DataSource;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -280,6 +281,7 @@ import io.github.ythibos.edi.application.validation.TaskPriorities;
 import io.github.ythibos.edi.application.validation.ValidationQueue;
 import io.github.ythibos.edi.application.validation.ValidationStatusQuery;
 import io.github.ythibos.edi.application.validation.VerifyStage;
+import io.github.ythibos.edi.application.wake.StreamPoll;
 import io.github.ythibos.edi.application.wake.WaitForWakes;
 import io.github.ythibos.edi.application.wake.WakeStreams;
 import io.github.ythibos.edi.application.worker.OpenWorkerQuestionsQuery;
@@ -1317,7 +1319,11 @@ public final class TestHome {
     }
 
     public ShowTheVisor showTheVisor() {
-        return new ShowTheVisor(fleetSnapshot(), workers, workerList(), runsOfRecord(), new VisorFile(home), transaction);
+        return showTheVisorTelling(_ -> { });
+    }
+
+    public ShowTheVisor showTheVisorTelling(ApplicationEventPublisher publisher) {
+        return new ShowTheVisor(fleetSnapshot(), workers, workerList(), runsOfRecord(), new VisorFile(home), transaction, publisher);
     }
 
     public TaskBranches taskBranches() {
@@ -1486,6 +1492,12 @@ public final class TestHome {
 
     public WaitForWakes waitForWakes() {
         return new WaitForWakes(wakes, wakeStreams(), primarySessions(), decisions, tasks, outages, presence, new PersonalConfiguration(home), clock, transaction);
+    }
+
+    public void listenForWakesIn(UUID session) {
+        if (wakeStreams().liveOf(session).isEmpty()) {
+            waitForWakes().heard(session, new StreamPoll(UUID.randomUUID(), processes.ownId(), true, List.of(), false));
+        }
     }
 
     public WakeStreams wakeStreams() {
