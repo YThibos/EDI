@@ -168,7 +168,7 @@ public class WorkersClones {
 
         boolean opensTheForge() {
             return name().startsWith("credential.") || LOGIN_SETTINGS.contains(name()) || name().startsWith("http.") && HTTP_LOGINS.stream().anyMatch(name()::endsWith)
-                    || name().startsWith("url.") && name().contains("@") || name().startsWith("lfs.") && value.contains("@")
+                    || name().startsWith("url.") && name().contains("@") || RemoteAddress.carriesALogin(key) || RemoteAddress.carriesALogin(value)
                     || SECRET_NAMES.stream().anyMatch(name()::endsWith);
         }
 

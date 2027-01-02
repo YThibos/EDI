@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 public record RemoteAddress(String host, String path) {
 
     private static final List<String> NETWORK_SCHEMES = List.of("https://", "http://", "ssh://", "git://");
-    private static final Pattern LOGIN_IN_AN_ADDRESS = Pattern.compile("^(?<scheme>https?://)[^/]*@", Pattern.CASE_INSENSITIVE);
+    private static final Pattern LOGIN_IN_AN_ADDRESS = Pattern.compile("(?<scheme>https?://)[^/\\s]*@", Pattern.CASE_INSENSITIVE);
     private static final String SCHEME_MARK = "://";
     private static final String GIT_SUFFIX = ".git";
     private static final char USER_MARK = '@';
@@ -24,6 +24,10 @@ public record RemoteAddress(String host, String path) {
                 .findFirst()
                 .map(scheme -> fromAuthorityAndPath(url.substring(scheme.length())))
                 .orElseGet(() -> url.contains(SCHEME_MARK) ? Optional.empty() : fromScpLikeAddress(url));
+    }
+
+    public static boolean carriesALogin(String text) {
+        return LOGIN_IN_AN_ADDRESS.matcher(text).find();
     }
 
     public static String withoutLogin(String remoteUrl) {

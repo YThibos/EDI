@@ -109,6 +109,30 @@ class WorkersClonesTest {
 
     @ParameterizedTest
     @CsvSource({
+        "lfs.https://someone:secret@forge.example.org/team/harness.git/info/lfs.locksverify, false",
+        "http.https://someone:secret@forge.example.org/.sslVerify, true",
+        "http.https://secret@forge.example.org/.proxy, http://proxy.example.org",
+        "http.proxy, http://someone:secret@proxy.example.org",
+        "alias.mirror, '!git push HTTPS://someone:secret@forge.example.org/team/harness.git'",
+        "some-tool.address, https://someone:secret@forge.example.org/team"})
+    void leavesASettingOutOfACopyWhereverItsNameOrValueHoldsAnAddressWithALogin(String setting, String value) throws IOException {
+        clone.configure(setting, value).configure("http.https://forge.example.org/.sslVerify", "true").configure("lfs.url", "https://forge.example.org/lfs");
+
+        clones.cloneFrom(objects, copy, "origin/main");
+
+        FixtureRepository made = FixtureRepository.at(copy.directory());
+        assertThat(made.run("config", "--local", "--list")).doesNotContain("secret")
+                .contains("http.https://forge.example.org/.sslverify=true", "lfs.url=https://forge.example.org/lfs");
+
+        made.configure(setting, value);
+        clones.readTheForgeThroughTheCore(objects, copy, FORGE);
+
+        assertThat(made.run("config", "--local", "--list")).doesNotContain("secret")
+                .contains("http.https://forge.example.org/.sslverify=true", "lfs.url=https://forge.example.org/lfs");
+    }
+
+    @ParameterizedTest
+    @CsvSource({
         "https://someone:secret@forge.example.org/team/harness.git, https://forge.example.org/team/harness.git",
         "https://secret@forge.example.org:8443/team/harness.git, https://forge.example.org:8443/team/harness.git",
         "https://forge.example.org/team/harness.git, https://forge.example.org/team/harness.git",
