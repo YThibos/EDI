@@ -16,7 +16,8 @@ import io.github.ythibos.edi.behaviour.played.PlayedScenarios;
 @IncludeEngines("cucumber")
 @SelectPackages("behaviour")
 @ConfigurationParameter(key = GLUE_PROPERTY_NAME, value = "io.github.ythibos.edi.behaviour.played,"
-        + "io.github.ythibos.edi.behaviour.decisions.steps,io.github.ythibos.edi.behaviour.decisions.application")
+        + "io.github.ythibos.edi.behaviour.decisions.steps,io.github.ythibos.edi.behaviour.decisions.application,"
+        + "io.github.ythibos.edi.behaviour.face")
 @ConfigurationParameter(key = JUNIT_PLATFORM_NAMING_STRATEGY_PROPERTY_NAME, value = "long")
 class BehaviourAtTheApplicationLayerTest {
 

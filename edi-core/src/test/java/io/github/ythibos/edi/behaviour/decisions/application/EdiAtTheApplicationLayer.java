@@ -54,7 +54,7 @@ public class EdiAtTheApplicationLayer implements PlayedEdi {
         return directory;
     }
 
-    TestHome home() {
+    public TestHome home() {
         return home;
     }
 
