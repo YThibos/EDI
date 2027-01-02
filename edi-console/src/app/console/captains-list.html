@@ -4,8 +4,8 @@
   }
   <ul class="sr-list__entries">
     @for (entry of entries(); track entry.key; let index = $index) {
-      @if (isFirstQuiet(index)) {
-        <li class="sr-list__quiet-head" aria-hidden="true">Nothing yours now · waits on slices still to merge</li>
+      @if (quietHeadAt(index); as head) {
+        <li class="sr-list__quiet-head" aria-hidden="true">{{ head }}</li>
       }
       <li class="sr-entry" [class.sr-entry--quiet]="isQuiet(entry)" [class.sr-entry--stops]="stopsAWorker(entry)" [class.sr-entry--tickable]="canBeTicked(entry)" [class.sr-entry--open]="expanded() === entry.key">
         <div class="sr-entry__line">
@@ -96,9 +96,17 @@
               } @else {
                 <div class="sr-entry__sub">nothing yours now · {{ stillToBeMergedIn(entry.ticket) }} · {{ stepsTicked(entry.ticket) }} · not counted</div>
               }
+            } @else if (isOnYourWord(entry)) {
+              <div class="sr-entry__title"><app-step-text [pieces]="entry.ask.step.pieces" /></div>
+              <div class="sr-entry__sub">
+                @if (entry.ask.answer === 'myself') {
+                  <span class="sr-entry__stops">you do it yourself, so tick it once it is done</span> ·
+                }
+                {{ entry.ask.step.reason }} · after the merge of <a class="sr-row__open" [routerLink]="['/task', entry.ask.step.task]">{{ entry.ask.title }}</a> · {{ projectsOf(entry.ask.projects, entry.ask.step.task) }}
+              </div>
             }
           </div>
-          <app-waits-on [waitsOn]="isQuiet(entry) ? waitsOnAWorker : waitsOnYou" />
+          <app-waits-on [waitsOn]="waitsOn(entry)" />
           @if (entry.kind === 'decision') {
             <span class="sr-badge" [class.sr-badge--danger]="entry.card.urgent" [class.sr-badge--solid]="!entry.card.urgent"><span class="sr-badge__dot"></span>decision</span>
           } @else if (entry.kind === 'board') {
@@ -111,6 +119,8 @@
             <span class="sr-badge sr-badge--warn"><span class="sr-badge__dot"></span>{{ actOf(entry.ticket) }}</span>
           } @else if (entry.kind === 'quiet-ticket') {
             <span class="sr-badge sr-badge--neutral"><span class="sr-badge__dot"></span>{{ walkThroughWaits(entry.ticket) ? 'walk-through' : 'waits on slices' }}</span>
+          } @else if (isOnYourWord(entry)) {
+            <span class="sr-badge" [class.sr-badge--warn]="!isQuiet(entry)" [class.sr-badge--neutral]="isQuiet(entry)"><span class="sr-badge__dot"></span>your word</span>
           }
           @if (opensFurther(entry)) {
             <button
@@ -126,6 +136,11 @@
             <span class="sr-entry__toggle sr-entry__toggle--none" aria-hidden="true"></span>
           }
         </div>
+        @if (isOnYourWord(entry)) {
+          <div class="sr-entry__body">
+            <app-ask-entry [ask]="entry.ask" [links]="links()[entry.ask.step.task]" [zone]="zone()" [generated]="generated()" (settled)="settled.emit()" />
+          </div>
+        }
         @if (expanded() === entry.key) {
           <div class="sr-entry__body">
             @if (entry.kind === 'decision') {

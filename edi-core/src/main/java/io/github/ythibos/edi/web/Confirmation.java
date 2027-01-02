@@ -21,6 +21,7 @@ import io.github.ythibos.edi.domain.board.Board;
 import io.github.ythibos.edi.domain.call.CallKey;
 import io.github.ythibos.edi.domain.decision.Decision;
 import io.github.ythibos.edi.domain.decision.DecisionNumber;
+import io.github.ythibos.edi.domain.delivery.AnswerToAnAsk;
 import io.github.ythibos.edi.domain.delivery.StepCheck;
 import io.github.ythibos.edi.domain.inbox.InboxMessage;
 import io.github.ythibos.edi.domain.look.CaptainsLook;
@@ -113,6 +114,9 @@ public sealed interface Confirmation {
     }
 
     record StepPutBack(CallKey call) implements Confirmation {
+    }
+
+    record AskAnswered(CallKey call, AnswerToAnAsk answer) implements Confirmation {
     }
 
     record CaptainHeard(Authorisation word) implements Confirmation {

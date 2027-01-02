@@ -3,6 +3,7 @@ package io.github.ythibos.edi.domain.delivery;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 
 public record AsksOfTheCaptain(DeliveryNote note, WalkThroughLimit limit) {
 
@@ -13,6 +14,7 @@ public record AsksOfTheCaptain(DeliveryNote note, WalkThroughLimit limit) {
         nothingProven().ifPresent(gaps::add);
         walkThroughTooLong().ifPresent(gaps::add);
         tooManyWords().ifPresent(gaps::add);
+        wordsNotAskedInFull().ifPresent(gaps::add);
         return gaps;
     }
 
@@ -42,6 +44,22 @@ public record AsksOfTheCaptain(DeliveryNote note, WalkThroughLimit limit) {
         return Optional.of("the note asks for the captain's word " + words + " times, and a merge asks for it " + MOST_WORDS
                 + " times at most, so join into one step what one word covers, as in"
                 + " \"Word (server): Make the folder for the tide files on the test server and name it in the application's settings.\"");
+    }
+
+    private Optional<String> wordsNotAskedInFull() {
+        List<WrittenStep> steps = note.stepsAfterLanding();
+        List<String> leftOut = IntStream.range(0, steps.size())
+                .filter(index -> steps.get(index).kind().asksForTheCaptainsWord())
+                .filter(index -> !new AskedAct(steps.get(index)).unsaid().isEmpty())
+                .mapToObj(index -> "step " + (index + 1) + " leaves out " + inWords(new AskedAct(steps.get(index)).unsaid()))
+                .toList();
+        return leftOut.isEmpty() ? Optional.empty() : Optional.of("the captain reads where an act happens and how to undo it before he gives his word, and "
+                + String.join(", ", leftOut) + ", so write under each, indented, `- " + AskedAct.WHERE + " <the place the act changes>` and `- " + AskedAct.UNDO
+                + " <how to take it back>`, or `- " + AskedAct.UNDO + " <why nothing takes it back>`");
+    }
+
+    private static String inWords(List<String> openers) {
+        return String.join(" and ", openers.stream().map(CodeSpans::around).toList());
     }
 
     private int looks() {
